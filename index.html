@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f3d2e">
+<meta name="description" content="PhytoSight: la serra autonoma che distingue sete e malattia. Team Agronext.">
+<title>PhytoSight</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PhytoSight">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230f3d2e'/%3E%3Cpath d='M50 12C30 12 14 23 14 40c0 4 2 9 2 9s5-2 9-2c16 0 25-15 25-35z' fill='%2337c26f'/%3E%3Ccircle cx='31' cy='33' r='8' fill='%230f3d2e'/%3E%3Ccircle cx='31' cy='33' r='3.5' fill='%23c6f25e'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: una vera app agritech, calma e sicura; numeri grandi, parole semplici.
+   IDEA: il quaderno di campo diventato strumento: ogni schermata è un pezzo della serra.
+   PICTURE: la serra stessa (3D), il flusso d'energia dal sole alla batteria, la foglia scansionata.
+   COLOUR e TYPE: verde bosco profondo + verde foglia, accento lime; giallo sole per l'energia, azzurro per l'acqua, rosso solo per gli allarmi. Outfit per titoli e numeri, Inter per il testo.
+   LAYOUT: colonna da telefono, card piene, barra in basso con il pulsante foto al centro; su schermi larghi due colonne. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a1410);--surf:light-dark(#f1f5f0,#12201a);--surf2:light-dark(#e6eee5,#1a2c24);
+--ink:light-dark(#0e2219,#e9f2ec);--muted:light-dark(#566a60,#9db3a6);--line:light-dark(#dfe8e0,#23362c);
+--forest:#0f3d2e;--forest2:#0b2e22;--leaf:#1f9d57;--leaf2:#37c26f;--lime:#c6f25e;--sun:#f2b21f;--water:#2b93d6;--alert:#e0492f;--warn:#e39a12;
+--hf:Outfit,Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--bf:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;--r:20px;--sh:0 1px 2px rgba(10,40,25,.06),0 6px 22px rgba(10,40,25,.07)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--bf);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,.num{font-family:var(--hf);letter-spacing:-.01em;margin:0}
+h2{font-size:22px;line-height:1.15;text-wrap:balance}h3{font-size:17px;line-height:1.2}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ---------- barra superiore ---------- */
+.top{position:sticky;top:0;z-index:30;background:var(--forest);color:#eaf7ef;padding:calc(env(safe-area-inset-top) + 10px) max(14px,3vw,calc((100% - 1120px)/2 + 3vw)) 10px;display:flex;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--hf);font-weight:700;font-size:20px;color:#fff;text-decoration:none;margin-right:auto}
+.brand svg{width:34px;height:34px}
+.brand small{display:block;font:500 11px/1 var(--bf);color:#a8d7b9;letter-spacing:.02em;margin-top:2px}
+.ibtn{position:relative;width:44px;height:44px;border-radius:14px;border:0;background:rgba(255,255,255,.08);color:#eaf7ef;display:grid;place-items:center}
+.ibtn:hover{background:rgba(255,255,255,.16)}
+.badge{position:absolute;top:6px;right:6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--lime);color:var(--forest);font:700 11px/18px var(--bf);text-align:center}
+.badge[hidden]{display:none}
+
+/* ---------- impaginazione ---------- */
+main{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw) calc(110px + env(safe-area-inset-bottom))}
+.view{display:none;animation:fade .28s ease}
+.view.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.grid{display:grid;gap:14px}
+@media(min-width:900px){.grid.two{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);align-items:start}}
+.card{background:var(--surf);border-radius:var(--r);padding:18px;box-shadow:var(--sh)}
+.card.plain{background:var(--bg);border:1px solid var(--line);box-shadow:none}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+.kicker{font:600 13px/1.2 var(--bf);color:var(--muted);margin:0 0 6px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:26px 2px 10px}
+.sec-h a,.link{color:var(--leaf);font-weight:600;font-size:14px;text-decoration:none;background:none;border:0;padding:8px 0}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font:600 12px/1.4 var(--bf);background:var(--surf2);color:var(--ink);white-space:nowrap}
+.pill.ok{background:light-dark(#dcf3e4,#173b28);color:light-dark(#11673a,#8fe0ae)}
+.pill.warn{background:light-dark(#fdf0d2,#3b2f12);color:light-dark(#8a5a00,#f6c55a)}
+.pill.bad{background:light-dark(#fde1dc,#43201a);color:light-dark(#a3261a,#ff9c8a)}
+.pill.info{background:light-dark(#dcecfa,#16304a);color:light-dark(#145b8f,#8cc6f2)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;border:0;font-weight:600;background:var(--leaf);color:#fff}
+.btn:hover{filter:brightness(1.06)}
+.btn.ghost{background:var(--surf2);color:var(--ink)}
+.btn.lime{background:var(--lime);color:var(--forest)}
+.btn.dark{background:var(--forest);color:#fff}
+.btn.block{width:100%}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);font-weight:500;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=true]{background:var(--forest);border-color:var(--forest);color:#fff}
+.bar{height:8px;border-radius:6px;background:var(--surf2);overflow:hidden}
+.bar>i{display:block;height:100%;border-radius:6px;background:var(--leaf);transition:width .6s ease}
+.demo-note{font-size:12px;color:var(--muted);margin-top:10px;display:flex;gap:6px;align-items:center}
+.demo-note::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--warn);flex:none}
+
+/* ---------- barra delle schede ---------- */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.tabs ul{list-style:none;margin:0 auto;padding:0;max-width:560px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end}
+.tab{width:100%;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;min-height:52px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.tab[aria-current=page]{color:var(--leaf)}
+.tab[aria-current=page] svg{stroke-width:2.4}
+.fab{width:64px;height:64px;margin:-26px auto 0;border-radius:22px;border:4px solid var(--bg);background:var(--lime);color:var(--forest);display:grid;place-items:center;box-shadow:0 8px 22px rgba(15,61,46,.35)}
+.fab svg{width:28px;height:28px;stroke-width:2.2}
+.tab.scan{gap:4px}
+
+/* ---------- home ---------- */
+.hero{position:relative;margin:0 calc(50% - 50vw);padding:18px 0 64px;background:var(--forest);color:#eaf7ef;overflow:hidden}
+.hero::after{content:"";position:absolute;inset:auto -10% -1px -10%;height:46px;background:var(--bg);border-radius:50% 50% 0 0/100% 100% 0 0}
+.hero-in{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:center}
+.hero h1{font-size:clamp(28px,6.4vw,40px);line-height:1.05;color:#fff}
+.hero p{margin:6px 0 0;color:#b9dcc6}
+.health{width:118px;height:118px;position:relative;flex:none}
+.health svg{width:100%;height:100%;transform:rotate(-90deg)}
+.health .v{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.health .v b{font:700 34px/1 var(--hf);color:#fff;display:block}
+.health .v span{font-size:11px;color:#b9dcc6}
+.hero .status{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+.hero .pill{background:rgba(255,255,255,.1);color:#eaf7ef}
+.hero .pill.alert{background:var(--lime);color:var(--forest)}
+.demo-btn{margin-top:14px;border:1px solid rgba(255,255,255,.25);background:transparent;color:#fff;border-radius:999px;min-height:40px;padding:0 14px;display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px}
+.demo-btn:hover{background:rgba(255,255,255,.08)}
+.lift{position:relative;z-index:2;margin-top:-52px}
+
+.wx{display:grid;gap:14px;background:linear-gradient(160deg,light-dark(#e9f4fb,#10263a),light-dark(#f6fbf7,#12201a) 70%);}
+.wx-top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}
+.wx-ico svg{width:64px;height:64px}
+.wx-t{font:700 56px/1 var(--hf);letter-spacing:-.03em}
+.wx-t sup{font-size:26px;vertical-align:top;position:relative;top:6px;margin-left:2px}
+.wx-meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.wx-meta div{background:color-mix(in srgb,var(--bg) 70%,transparent);border-radius:14px;padding:8px 10px}
+.wx-meta b{display:block;font:600 16px/1.2 var(--hf)}
+.wx-meta span{font-size:11.5px;color:var(--muted)}
+.hours{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;scrollbar-width:none}
+.hours::-webkit-scrollbar{display:none}
+.hour{flex:none;width:62px;scroll-snap-align:start;text-align:center;padding:8px 0;border-radius:14px;background:color-mix(in srgb,var(--bg) 60%,transparent)}
+.hour svg{width:28px;height:28px;margin:2px auto}
+.hour b{display:block;font:600 15px/1.2 var(--hf)}
+.hour span{font-size:11.5px;color:var(--muted)}
+.sunarc{position:relative;height:64px}
+.sunarc svg{width:100%;height:100%}
+.advice{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--forest);color:#eaf7ef;font-size:14.5px}
+.advice svg{color:var(--lime)}
+.city-btn{border:0;background:none;padding:6px 0;display:inline-flex;gap:6px;align-items:center;font-weight:600;color:var(--ink)}
+
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:700px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{background:var(--surf);border-radius:18px;padding:14px;display:grid;gap:4px;border:0;text-align:left}
+.tile .lab{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);font-weight:500}
+.tile .val{font:700 28px/1.05 var(--hf);white-space:nowrap}
+.tile .val small{font-size:15px;font-weight:600;margin-left:2px}
+.tile .sub{font-size:12px;color:var(--muted)}
+.tile svg.spark{width:100%;height:28px;display:block}
+
+.feed{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.note{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:start;padding:12px;border-radius:16px;background:var(--surf)}
+.note .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;color:#fff}
+.note b{display:block;font-weight:600;font-size:15px;line-height:1.3}
+.note p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
+.note time{font-size:12px;color:var(--muted);white-space:nowrap}
+.note.unread b::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--leaf2);margin-left:6px;vertical-align:middle}
+.c-plant{background:var(--leaf)}.c-water{background:var(--water)}.c-energy{background:var(--sun)}.c-climate{background:#7a5af0}.c-alert{background:var(--alert)}
+
+.cta{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--lime);color:var(--forest);border-radius:var(--r);padding:18px;border:0;text-align:left;width:100%}
+.cta h3{font-size:20px}
+.cta p{margin:4px 0 0;font-size:14px}
+.cta .round{width:56px;height:56px;border-radius:18px;background:var(--forest);color:var(--lime);display:grid;place-items:center}
+
+/* ---------- scansiona ---------- */
+.page-h{padding:22px 2px 12px}
+.page-h h2{font-size:clamp(26px,5.4vw,34px)}
+.page-h p{margin:6px 0 0;color:var(--muted);max-width:60ch}
+.shot{position:relative;aspect-ratio:4/3;border-radius:var(--r);overflow:hidden;background:repeating-linear-gradient(135deg,var(--surf) 0 14px,var(--surf2) 14px 28px);display:grid;place-items:center;border:2px dashed light-dark(#b9cdbf,#2c4538)}
+.shot.has{border:0;background:#0d1a14}
+.shot canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.shot .empty{text-align:center;padding:20px;display:grid;gap:10px;justify-items:center}
+.shot .empty svg{width:54px;height:54px;color:var(--leaf)}
+.scanline{position:absolute;left:0;right:0;height:3px;background:var(--lime);box-shadow:0 0 18px 6px rgba(198,242,94,.55);top:0;display:none}
+.shot.busy .scanline{display:block;animation:scan 1.3s ease-in-out infinite alternate}
+@keyframes scan{from{top:4%}to{top:94%}}
+.shot .tag{position:absolute;left:12px;top:12px;background:rgba(10,20,16,.72);color:#fff;padding:6px 10px;border-radius:10px;font-size:12.5px;font-weight:600}
+.shot-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.verdict{border-radius:var(--r);padding:18px;color:#fff;display:grid;gap:6px}
+.verdict.ok{background:linear-gradient(135deg,#167a45,#1f9d57)}
+.verdict.thirst{background:linear-gradient(135deg,#1b6fae,#2b93d6)}
+.verdict.sick{background:linear-gradient(135deg,#b8361f,#e0492f)}
+.verdict.rot{background:linear-gradient(135deg,#6b3a1d,#a2552a)}
+.verdict.none{background:linear-gradient(135deg,#475a50,#66796f)}
+.verdict h3{font-size:26px}
+.verdict .conf{font:600 14px var(--bf);opacity:.9}
+.probs{display:grid;gap:10px}
+.prob{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px}
+.prob b{text-align:right;font-variant-numeric:tabular-nums}
+.gauge{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+.gauge .ring{width:76px;height:76px;position:relative}
+.gauge .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gauge .ring b{position:absolute;inset:0;display:grid;place-items:center;font:700 20px var(--hf)}
+.steps{margin:0;padding-left:20px;display:grid;gap:6px}
+.history{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.hist{border:0;padding:0;background:var(--surf);border-radius:16px;overflow:hidden;text-align:left}
+.hist img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.hist div{padding:8px 10px}
+.hist b{display:block;font-size:14px}
+.hist span{font-size:12px;color:var(--muted)}
+.engine{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-top:10px;flex-wrap:wrap}
+.toggle-row{display:flex;gap:8px;align-items:center}
+
+/* ---------- serra ---------- */
+.flow{position:relative;background:var(--forest);color:#eaf7ef;border-radius:var(--r);padding:16px;overflow:hidden}
+.flow svg.diag{width:100%;height:auto;display:block}
+.flow .dash{stroke-dasharray:6 8;animation:flow 1.2s linear infinite}
+.flow .dash.off{animation:none;opacity:.25}
+@keyframes flow{to{stroke-dashoffset:-28}}
+.flow-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.flow-stats div{background:rgba(255,255,255,.07);border-radius:14px;padding:10px}
+.flow-stats b{display:block;font:700 22px/1.1 var(--hf);color:#fff;white-space:nowrap}
+.flow-stats span{font-size:12px;color:#b9dcc6}
+.batt{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.batt-ico{width:86px;height:150px;border-radius:18px;border:4px solid var(--ink);position:relative;padding:5px;display:flex;align-items:flex-end}
+.batt-ico::before{content:"";position:absolute;top:-12px;left:50%;width:30px;height:8px;margin-left:-15px;border-radius:4px 4px 0 0;background:var(--ink)}
+.batt-ico i{display:block;width:100%;border-radius:10px;background:linear-gradient(180deg,var(--leaf2),var(--leaf));transition:height .8s ease}
+.batt-ico b{position:absolute;inset:0;display:grid;place-items:center;font:700 22px var(--hf);color:var(--ink);text-shadow:0 1px 0 var(--bg)}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kv div{background:var(--bg);border-radius:14px;padding:10px 12px}
+.kv b{display:block;font:700 19px/1.2 var(--hf);white-space:nowrap}
+.kv span{font-size:12px;color:var(--muted)}
+.fig{position:relative;min-height:170px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.dev{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;background:var(--surf);border-radius:18px;padding:12px;border:0;text-align:left;width:100%}
+.dev .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--bg);color:var(--leaf)}
+.dev b{font-size:15px;display:flex;gap:6px;align-items:center;justify-content:space-between}
+.dev .meta{font-size:12.5px;color:var(--muted);margin-top:2px}
+.dev .bar{margin-top:6px;height:6px}
+.env{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.env div{background:var(--surf);border-radius:16px;padding:12px}
+.env span{font-size:12.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.env b{display:block;font:700 22px/1.2 var(--hf);margin-top:2px;white-space:nowrap}
+.env .bar{margin-top:6px;height:6px}
+.ctrls{display:grid;gap:10px}
+.ctrl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 14px;background:var(--surf);border-radius:16px}
+.seg{display:inline-flex;background:var(--surf2);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;min-height:38px;padding:0 12px;border-radius:9px;font-weight:600;font-size:13.5px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.why{display:grid;gap:10px}
+.why table{width:100%;border-collapse:collapse;font-size:14px}
+.why td,.why th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.why td:last-child,.why th:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+/* ---------- 3D ---------- */
+.v3d-wrap{position:relative;border-radius:var(--r);overflow:hidden;background:#cfe3f2;height:min(64vh,620px);min-height:360px}
+.v3d-wrap canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
+.v3d-load{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#0e2219;font-weight:600;background:linear-gradient(180deg,#bcd9f0,#e7f1ea)}
+.v3d-tools{position:absolute;right:10px;top:10px;display:grid;gap:8px}
+.v3d-tools button{width:44px;height:44px;border-radius:14px;border:0;background:rgba(255,255,255,.88);color:#0e2219;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.v3d-tools button[aria-pressed=true]{background:var(--forest);color:var(--lime)}
+.v3d-hint{position:absolute;left:12px;bottom:12px;background:rgba(10,20,16,.7);color:#fff;font-size:12.5px;padding:6px 10px;border-radius:10px;pointer-events:none}
+.v3d-pin{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:3px solid #fff;background:var(--alert);box-shadow:0 0 0 6px rgba(224,73,47,.3);pointer-events:none;display:none}
+.info3d{display:grid;gap:8px}
+.info3d .row{flex-wrap:wrap}
+.parts{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.parts .chip{flex:none}
+
+/* ---------- avvisi ---------- */
+.filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.filters .chip{flex:none}
+
+/* ---------- toast, fogli, demo ---------- */
+#toasts{position:fixed;top:calc(env(safe-area-inset-top) + 72px);left:50%;transform:translateX(-50%);z-index:60;display:grid;gap:8px;width:min(440px,calc(100% - 24px));pointer-events:none}
+.toast{pointer-events:auto;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;background:light-dark(#0f2a20,#e9f2ec);color:light-dark(#fff,#0e2219);border-radius:16px;padding:10px 12px;box-shadow:0 12px 30px rgba(0,0,0,.25);animation:drop .35s ease;border:0;text-align:left;width:100%}
+.toast .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:#fff}
+.toast b{display:block;font-size:14px}
+.toast span{font-size:12.5px;opacity:.8}
+@keyframes drop{from{opacity:0;transform:translateY(-12px) scale(.97)}to{opacity:1;transform:none}}
+.scrim{position:fixed;inset:0;background:rgba(5,15,10,.45);z-index:70;display:none}
+.scrim.on{display:block}
+.sheet{visibility:hidden;position:fixed;left:50%;bottom:0;transform:translate(-50%,105%);z-index:80;width:min(620px,100%);max-height:88vh;overflow:auto;background:var(--bg);border-radius:24px 24px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom));transition:transform .3s ease,visibility .3s;box-shadow:0 -10px 40px rgba(0,0,0,.25)}
+.sheet.on{transform:translate(-50%,0);visibility:visible}
+.sheet .grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 12px}
+.sheet h2{margin-bottom:8px}
+.field{display:grid;gap:6px;margin:14px 0}
+.field label{font-weight:600;font-size:14px}
+.field select,.field input{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--surf);color:var(--ink);padding:0 12px;font:16px var(--bf);width:100%}
+.demo-bar{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:55;width:min(560px,calc(100% - 20px));background:var(--forest);color:#fff;border-radius:18px;padding:12px 14px;box-shadow:0 12px 30px rgba(0,0,0,.3);display:none;gap:8px}
+.demo-bar.on{display:grid}
+.demo-bar p{margin:0;font-size:15px;line-height:1.35}
+.demo-bar .prog{height:4px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}
+.demo-bar .prog i{display:block;height:100%;background:var(--lime);width:0}
+.foot{margin:34px 2px 0;font-size:12.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
+@media(max-width:600px){.wx-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.wx-t{font-size:48px}.health{width:100px;height:100px}.health .v b{font-size:28px}.flow-stats b{font-size:19px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></symbol>
+    <symbol id="i-serra" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M4 20V10l8-6 8 6v10"/><path d="M12 4v16M4 13h16"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M20 4C11 4 4 8.5 4 15c0 2 1 4 1 4s2-1 4-1c7 0 11-6 11-14z"/><path d="M5 19c3-5 7-8 11-10"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-therm" viewBox="0 0 24 24"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/></symbol>
+    <symbol id="i-wind" viewBox="0 0 24 24"><path d="M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-fan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 2 3 0 5M14 12c4 0 7 1 7 4 0 2-3 2-5 0M12 14c0 4-1 7-4 7-2 0-2-3 0-5M10 12c-4 0-7-1-7-4 0-2 3-2 5 0"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></symbol>
+    <symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+    <symbol id="i-tank" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5"/><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5"/></symbol>
+    <symbol id="i-pump" viewBox="0 0 24 24"><circle cx="10" cy="13" r="6"/><path d="M16 13h5M10 7V3h6M10 13l3-3"/></symbol>
+    <symbol id="i-batt" viewBox="0 0 24 24"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M22 11v2M6 10v4M9 10v4"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><path d="M4 15l3-10h14l-3 10z"/><path d="M8.5 5l-3 10M13 5l-3 10M17.5 5l-3 10M5.5 10h14"/><path d="M11 15v5M8 20h6"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
+    <symbol id="i-co2" viewBox="0 0 24 24"><path d="M7 17a4 4 0 1 1 1.5-7.7A6 6 0 0 1 20 11a3 3 0 0 1-1 5.8z"/></symbol>
+    <symbol id="i-lux" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/></symbol>
+    <symbol id="i-logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#0b2e22" stroke="none"/><path d="M50 12C30 12 14 23 14 40c0 4 2 9 2 9s5-2 9-2c16 0 25-15 25-35z" fill="#37c26f" stroke="none"/><path d="M16 49c6-10 14-17 26-23" stroke="#0b2e22" stroke-width="2.5" fill="none"/><circle cx="31" cy="33" r="8.5" fill="#0b2e22" stroke="none"/><circle cx="31" cy="33" r="5" fill="none" stroke="#c6f25e" stroke-width="2"/><circle cx="31" cy="33" r="1.8" fill="#c6f25e" stroke="none"/></symbol>
+  </defs>
+</svg>
+
+<header class="top">
+  <a class="brand" href="#home" aria-label="PhytoSight, vai alla home"><svg aria-hidden="true"><use href="#i-logo"/></svg><span>PhytoSight<small>Team Agronext</small></span></a>
+  <button class="ibtn" id="btn-bell" aria-label="Avvisi"><svg class="i"><use href="#i-bell"/></svg><span class="badge" id="badge" hidden>0</span></button>
+  <button class="ibtn" id="btn-settings" aria-label="Impostazioni"><svg class="i"><use href="#i-gear"/></svg></button>
+</header>
+
+<main>
+<!-- ============================ HOME ============================ -->
+<section class="view" id="v-home" aria-labelledby="h-home">
+  <div class="hero">
+    <div class="hero-in">
+      <div>
+        <p class="kicker" id="h-date" style="color:#a8d7b9;margin:0 0 6px">&nbsp;</p>
+        <h1 id="h-home">Buonasera, Agronext</h1>
+        <p id="h-sum">La serra è sotto controllo.</p>
+        <div class="status" id="h-status"></div>
+        <button class="demo-btn" id="btn-demo"><svg class="i" style="width:18px;height:18px"><use href="#i-play"/></svg>Demo per la giuria · 45 s</button>
+      </div>
+      <div class="health" role="img" id="health" aria-label="Salute della serra">
+        <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="rgba(255,255,255,.14)" stroke-width="12" fill="none"/><circle id="health-arc" cx="60" cy="60" r="52" stroke="#c6f25e" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327" style="transition:stroke-dashoffset 1s ease"/></svg>
+        <div class="v"><div><b id="health-v">–</b><span>salute serra</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid two lift">
+    <div class="grid">
+      <article class="card wx" aria-labelledby="wx-h">
+        <div class="row between">
+          <button class="city-btn" id="wx-city" aria-label="Cambia città del meteo"><svg class="i" style="width:18px;height:18px"><use href="#i-pin"/></svg><span id="wx-city-t">Roma</span></button>
+          <span class="pill" id="wx-src">Meteo</span>
+        </div>
+        <div class="wx-top">
+          <div class="wx-ico" id="wx-ico" aria-hidden="true"></div>
+          <div><h2 id="wx-h" class="sr">Meteo di oggi</h2><div class="wx-t num" id="wx-t">–<sup>°C</sup></div><div id="wx-desc" class="muted">Caricamento…</div></div>
+          <div class="small muted" style="text-align:right" id="wx-mm"></div>
+        </div>
+        <div class="wx-meta" id="wx-meta"></div>
+        <div class="sunarc" id="sunarc" aria-hidden="true"></div>
+        <div class="hours" id="wx-hours" aria-label="Prossime ore"></div>
+        <div class="advice"><svg class="i"><use href="#i-leaf"/></svg><div><b>Consiglio per la serra</b><br><span id="wx-advice">…</span></div></div>
+      </article>
+    </div>
+    <div class="grid">
+      <div class="tiles" id="tiles"></div>
+      <button class="cta" data-go="scansiona">
+        <div><h3>Scatta una foto a una pianta</h3><p>Ti dico in pochi secondi se è sana, se ha sete o se è malata.</p></div>
+        <span class="round"><svg class="i" style="width:28px;height:28px"><use href="#i-camera"/></svg></span>
+      </button>
+      <div>
+        <div class="sec-h" style="margin-top:8px"><h3>Ultimi avvisi</h3><button class="link" data-go="avvisi">Vedi tutti</button></div>
+        <ul class="feed" id="home-feed"></ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ SCANSIONA ============================ -->
+<section class="view" id="v-scansiona" aria-labelledby="h-scan">
+  <div class="page-h"><h2 id="h-scan">Scansiona una pianta</h2><p>Inquadra una foglia da vicino. PhytoSight guarda la foto e controlla anche il sensore del terreno: così distingue la sete dalla malattia.</p></div>
+  <div class="grid two">
+    <div>
+      <div class="shot" id="shot">
+        <div class="empty" id="shot-empty"><svg class="i"><use href="#i-leaf"/></svg><b>Nessuna foto</b><span class="muted small">Scatta o scegli una foto qui sotto</span></div>
+        <canvas id="shot-c" hidden></canvas><canvas id="shot-heat" hidden></canvas>
+        <span class="tag" id="shot-tag" hidden></span>
+        <div class="scanline"></div>
+      </div>
+      <div class="shot-actions">
+        <label class="btn"><svg class="i"><use href="#i-camera"/></svg>Scatta foto<input type="file" accept="image/*" capture="environment" class="sr" id="in-cam"></label>
+        <label class="btn ghost"><svg class="i"><use href="#i-image"/></svg>Galleria<input type="file" accept="image/*" class="sr" id="in-gal"></label>
+      </div>
+      <p class="kicker" style="margin-top:16px">Nessuna pianta a portata di mano? Prova un esempio</p>
+      <div class="chips" id="samples">
+        <button class="chip" data-sample="sana">Foglia sana</button>
+        <button class="chip" data-sample="gialla">Foglia gialla</button>
+        <button class="chip" data-sample="marciume">Macchie scure</button>
+        <button class="chip" data-sample="terriccio">Solo terriccio</button>
+      </div>
+      <p class="kicker" style="margin-top:16px">In quale bancale si trova?</p>
+      <div class="chips" id="bed-pick" role="group" aria-label="Bancale">
+        <button class="chip" data-bed="A" aria-pressed="true">A · Lattuga</button>
+        <button class="chip" data-bed="B" aria-pressed="false">B · Basilico</button>
+        <button class="chip" data-bed="C" aria-pressed="false">C · Pomodorini</button>
+      </div>
+      <p class="small muted" style="margin:10px 0 0">Prova: la stessa foglia gialla nel bancale A (terreno umido) e poi nel B (terreno secco). La risposta cambia, perché cambia il terreno.</p>
+      <div class="engine" id="engine"></div>
+    </div>
+    <div class="grid" id="result" aria-live="polite">
+      <div class="card plain">
+        <h3>Come funziona</h3>
+        <ol class="steps" style="margin-top:10px">
+          <li>Scatti una foto alla foglia.</li>
+          <li>Il modello riconosce 4 casi: pianta sana, virus e ingiallimento, marciume, terriccio.</li>
+          <li>Il sensore del bancale dice se il terreno è secco: se sì, è sete; se no, è malattia.</li>
+          <li>Ricevi cosa fare, subito.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+  <div class="sec-h"><h3>Diario delle scansioni</h3><button class="link" id="hist-clear">Svuota</button></div>
+  <div class="history" id="history"></div>
+</section>
+
+<!-- ============================ SERRA ============================ -->
+<section class="view" id="v-serra" aria-labelledby="h-serra">
+  <div class="page-h"><h2 id="h-serra">La serra adesso</h2><p>Energia, batterie dei dispositivi, clima e acqua, aggiornati ogni 2 secondi.</p></div>
+  <div class="grid two">
+    <div class="grid">
+      <article class="flow" aria-labelledby="flow-h">
+        <div class="row between"><h3 id="flow-h" style="color:#fff">Energia dal sole</h3><span class="pill" id="flow-mode" style="background:rgba(255,255,255,.1);color:#fff">–</span></div>
+        <svg class="diag" id="flow-svg" viewBox="0 0 360 170" role="img" aria-label="Flusso di energia: pannelli, batteria, serra"></svg>
+        <div class="flow-stats">
+          <div><b id="f-in">–</b><span>dai pannelli</span></div>
+          <div><b id="f-out">–</b><span>consumo serra</span></div>
+          <div><b id="f-net">–</b><span>alla batteria</span></div>
+        </div>
+      </article>
+      <article class="card">
+        <div class="batt">
+          <div class="batt-ico" aria-hidden="true"><i id="b-fill" style="height:80%"></i><b id="b-pct">–</b></div>
+          <div>
+            <p class="kicker">Batteria centrale LiFePO4 · 12,8 V 100 Ah</p>
+            <h3 id="b-title" style="font-size:22px">–</h3>
+            <p class="muted small" id="b-sub" style="margin:4px 0 12px"></p>
+            <div class="kv">
+              <div><b id="b-prod">–</b><span>prodotti oggi</span></div>
+              <div><b id="b-cons">–</b><span>consumati oggi</span></div>
+              <div><b id="b-auto">–</b><span>autonomia senza sole</span></div>
+              <div><b id="b-temp">–</b><span>temperatura batteria</span></div>
+            </div>
+          </div>
+        </div>
+      </article>
+      <article class="card">
+        <div class="row between"><h3>Produzione solare di oggi</h3><span class="small muted" id="chart-note"></span></div>
+        <div class="fig" id="pv-chart" style="margin-top:10px"><svg></svg></div>
+      </article>
+    </div>
+    <div class="grid">
+      <div>
+        <div class="sec-h" style="margin-top:0"><h3>Dispositivi e batterie</h3><span class="small muted" id="dev-sum"></span></div>
+        <div class="devs" id="devs"></div>
+      </div>
+      <div>
+        <div class="sec-h"><h3>Clima e acqua</h3></div>
+        <div class="env" id="env"></div>
+      </div>
+      <div>
+        <div class="sec-h"><h3>Comandi</h3></div>
+        <div class="ctrls">
+          <div class="ctrl"><div><b>Irriga ora</b><div class="small muted">2 minuti a goccia sul bancale scelto</div></div><div class="seg" id="irr-seg"><button data-bed="A">A</button><button data-bed="B">B</button><button data-bed="C">C</button></div></div>
+          <div class="ctrl"><div><b>Ventola</b><div class="small muted" id="fan-note">Automatica sopra 26 °C o 85% di umidità</div></div><div class="seg" id="fan-seg"><button data-v="auto" aria-pressed="true">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+          <div class="ctrl"><div><b>Luci LED</b><div class="small muted" id="led-note">Automatiche: 3 ore dopo il tramonto se la batteria è sopra il 60%</div></div><div class="seg" id="led-seg"><button data-v="auto" aria-pressed="true">Auto</button><button data-v="on">On</button><button data-v="off">Off</button></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <article class="card why" style="margin-top:14px" aria-labelledby="why-h">
+    <h3 id="why-h">Perché 2 pannelli e una batteria sola</h3>
+    <p class="muted" style="margin:0">Abbiamo valutato tre opzioni: una batteria per ogni dispositivo, una batteria centrale con 2 pannelli, oppure la corrente di rete. La scelta migliore è la batteria centrale: <b>una sola da controllare</b>, pannelli fuori dalla serra che non fanno ombra alle piante, e ogni dispositivo tiene una piccola batteria tampone che lo salva se si stacca un cavo.</p>
+    <div class="scroll"><table id="why-t"></table></div>
+    <p class="small muted" style="margin:0">Stime di progetto, da verificare con le misure reali della serra.</p>
+  </article>
+  <p class="demo-note">Dati dei sensori dimostrativi. Per i dati veri collega la centralina nelle Impostazioni.</p>
+</section>
+
+<!-- ============================ 3D ============================ -->
+<section class="view" id="v-modello-3d" aria-labelledby="h-3d">
+  <div class="page-h row between" style="flex-wrap:wrap;align-items:flex-end">
+    <div><h2 id="h-3d">La serra in 3D</h2><p>Gira, ingrandisci e tocca un componente per vedere cosa fa e come sta.</p></div>
+    <div class="seg" id="m3d-seg" role="group" aria-label="Modello"><button data-m="proto" aria-pressed="true">Prototipo</button><button data-m="module" aria-pressed="false">Serra 1.000 m²</button></div>
+  </div>
+  <div class="v3d-wrap" id="v3d">
+    <div class="v3d-load" id="v3d-load"><div><svg class="i" style="width:40px;height:40px;color:#1f9d57"><use href="#i-cube"/></svg><p id="v3d-load-t">Preparo il modello 3D…</p></div></div>
+    <div class="v3d-pin" id="v3d-pin"></div>
+    <div class="v3d-tools">
+      <button id="t-rot" aria-pressed="true" aria-label="Rotazione automatica"><svg class="i"><use href="#i-rotate"/></svg></button>
+      <button id="t-night" aria-pressed="false" aria-label="Giorno o notte"><svg class="i"><use href="#i-moon"/></svg></button>
+      <button id="t-reset" aria-label="Rimetti la vista iniziale"><svg class="i"><use href="#i-target"/></svg></button>
+    </div>
+    <div class="v3d-hint" id="v3d-hint">Trascina per girare · pizzica per zoomare</div>
+  </div>
+  <div class="parts" id="parts" style="margin-top:12px" aria-label="Componenti"></div>
+  <article class="card info3d" id="info3d" aria-live="polite"></article>
+</section>
+
+<!-- ============================ AVVISI ============================ -->
+<section class="view" id="v-avvisi" aria-labelledby="h-avv">
+  <div class="page-h row between" style="flex-wrap:wrap;align-items:flex-end">
+    <div><h2 id="h-avv">Avvisi in tempo reale</h2><p>Tutto quello che la serra ti vuole dire, giorno e notte.</p></div>
+    <button class="btn ghost" id="read-all"><svg class="i"><use href="#i-check"/></svg>Segna come letti</button>
+  </div>
+  <div class="card plain row between" style="margin-bottom:12px;flex-wrap:wrap">
+    <div><b>Notifiche sul telefono</b><div class="small muted" id="push-note">Ricevi gli avvisi importanti anche ad app chiusa.</div></div>
+    <button class="btn" id="push-btn"><svg class="i"><use href="#i-bell"/></svg>Attiva</button>
+  </div>
+  <div class="filters" id="filters">
+    <button class="chip" data-f="all" aria-pressed="true">Tutti</button>
+    <button class="chip" data-f="plant" aria-pressed="false">Piante</button>
+    <button class="chip" data-f="water" aria-pressed="false">Acqua</button>
+    <button class="chip" data-f="energy" aria-pressed="false">Energia</button>
+    <button class="chip" data-f="climate" aria-pressed="false">Clima</button>
+  </div>
+  <ul class="feed" id="feed" style="margin-top:12px"></ul>
+  <div class="foot"><span>PhytoSight · Team Agronext · Liceo Galileo Galilei</span><span id="foot-ver">v1.0</span></div>
+</section>
+</main>
+
+<nav class="tabs" aria-label="Sezioni">
+  <ul>
+    <li><button class="tab" data-go="home"><svg class="i"><use href="#i-home"/></svg>Home</button></li>
+    <li><button class="tab" data-go="serra"><svg class="i"><use href="#i-serra"/></svg>Serra</button></li>
+    <li><button class="tab scan" data-go="scansiona" aria-label="Scansiona una pianta"><span class="fab"><svg class="i"><use href="#i-camera"/></svg></span>Scansiona</button></li>
+    <li><button class="tab" data-go="modello-3d"><svg class="i"><use href="#i-cube"/></svg>3D</button></li>
+    <li><button class="tab" data-go="avvisi"><svg class="i"><use href="#i-bell"/></svg>Avvisi</button></li>
+  </ul>
+</nav>
+
+<div id="toasts" aria-live="polite"></div>
+<div class="demo-bar" id="demo-bar" role="status"><div class="row between"><p id="demo-t"></p><button class="ibtn" id="demo-x" aria-label="Esci dalla demo" style="background:rgba(255,255,255,.12);flex:none"><svg class="i"><use href="#i-x"/></svg></button></div><div class="prog"><i id="demo-p"></i></div></div>
+<div class="scrim" id="scrim"></div>
+
+<div class="sheet" id="sheet-settings" role="dialog" aria-modal="true" aria-labelledby="set-h">
+  <div class="grab"></div>
+  <h2 id="set-h">Impostazioni</h2>
+  <div class="field"><label for="set-city">Città per il meteo</label><select id="set-city"></select>
+    <button class="btn ghost" id="set-geo" style="margin-top:6px"><svg class="i"><use href="#i-pin"/></svg>Usa la mia posizione</button>
+    <span class="small muted" id="set-geo-note"></span></div>
+  <div class="field"><label for="set-model">Modello Teachable Machine del team (facoltativo)</label>
+    <input id="set-model" inputmode="url" placeholder="https://teachablemachine.withgoogle.com/models/…/" autocomplete="off">
+    <span class="small muted">Incolla il link del modello esportato (Carica → Copia link). Senza link l’app usa l’analisi del colore sul telefono.</span>
+    <button class="btn" id="set-model-go">Collega il modello</button>
+    <span class="small" id="set-model-st"></span></div>
+  <div class="field"><label for="set-hub">Centralina della serra (facoltativo)</label>
+    <input id="set-hub" inputmode="url" placeholder="http://192.168.1.50/dati.json" autocomplete="off">
+    <span class="small muted">Indirizzo che restituisce i dati dei sensori in JSON. Vuoto = dati dimostrativi.</span></div>
+  <div class="row" style="gap:10px;flex-wrap:wrap;margin-top:8px"><button class="btn dark" id="set-save">Salva</button><button class="btn ghost" id="set-reset">Ricomincia la demo</button></div>
+  <p class="small muted" style="margin-top:16px">PhytoSight · Team Agronext (Riccardo Pellegrini, Alessandro Salvi, Zamin Amir, Patrizia Guarrera) · Liceo tecnologico Galileo Galilei. Meteo: Open-Meteo.</p>
+</div>
+
+<div class="sheet" id="sheet-dev" role="dialog" aria-modal="true" aria-labelledby="dev-h"><div class="grab"></div><div id="dev-body"></div></div>
+
+<script src="config.js"></script>
+<script src="serra3d.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
