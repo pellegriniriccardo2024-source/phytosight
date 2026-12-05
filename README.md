@@ -7,9 +7,12 @@ App web del team Agronext (Liceo tecnologico Galileo Galilei). Funziona dal brow
 | File | A cosa serve |
 | --- | --- |
 | `index.html` | la pagina dell'app (grafica e testi) |
-| `app.js` | meteo, sensori, avvisi, scansione delle foto, energia, demo |
+| `app.js` | meteo, sensori, avvisi, scansione delle foto, dentro la serra, mappa d'Italia, energia, demo |
 | `serra3d.js` | i modelli 3D: prototipo, modulo da 1.000 m², campo da 1 ettaro |
 | `config.js` | **le impostazioni del team**: città del meteo, link del modello, centralina |
+| `luoghi.js` | le 85 città italiane del meteo e le 9 serre dimostrative sulla mappa (posizioni inventate, modificabili) |
+| `italia.js` | il disegno dell'Italia per la mappa senza internet (dati Natural Earth, pubblico dominio) |
+| `leaflet.js`, `leaflet.css` | Leaflet 1.9.4 (licenza BSD), la libreria della mappa |
 | `sw.js`, `manifest.webmanifest`, icone | installazione sul telefono e funzionamento offline |
 | `three.min.js`, `OrbitControls.js` | three.js r128 e OrbitControls (licenza MIT), inclusi così il 3D va anche senza internet |
 
@@ -31,7 +34,13 @@ Una volta pubblicata:
 
 - il meteo arriva dal vivo da Open-Meteo, in °C, con la posizione del telefono se l'utente la concede;
 - le notifiche arrivano sul telefono anche ad app chiusa (Avvisi → *Attiva*);
-- dopo la prima apertura l'app funziona anche in modalità aereo: il meteo mostra l'ultimo dato salvato.
+- dopo la prima apertura l'app funziona anche in modalità aereo: il meteo mostra l'ultimo dato salvato e la mappa mostra l'Italia disegnata.
+
+## La mappa
+
+- Sfondo *Mappa*: © OpenStreetMap e CARTO. Sfondo *Satellite*: immagini Esri World Imagery (© Esri, Maxar, Earthstar Geographics), gratuite per progetti scolastici e dimostrativi.
+- Le serre sulla mappa sono **posizioni dimostrative**: per spostarle basta cambiare latitudine e longitudine in `luoghi.js`.
+- I pulsanti *Google Maps* e *Street View* aprono Google sul punto esatto. Le foto di Google non si possono copiare dentro l'app: per mostrarle direttamente nell'app servirebbe una chiave Google Maps Platform.
 
 ## Il modello Teachable Machine
 

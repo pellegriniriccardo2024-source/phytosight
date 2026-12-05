@@ -482,7 +482,7 @@
     parts.sick = [];
     if (detail) {
       const per = 180, lines = 4, total = rows * per * lines;
-      const pg = new THREE.IcosahedronGeometry(0.1, 1);
+      const pg = new THREE.IcosahedronGeometry(0.1, opts.lowPoly ? 0 : 1);
       const plants = new THREE.InstancedMesh(pg, M(0xffffff, { roughness: 0.7, flatShading: true }), total);
       const col = new THREE.Color(); const rr = rand(9);
       const dummy = new THREE.Object3D();
@@ -618,7 +618,7 @@
     const DX = 46, DZ = 33;
     for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) {
       const hero = (r === 1 && c === 2);
-      const m = buildModule({ detail: hero, extras: false });
+      const m = buildModule({ detail: hero, extras: false, lowPoly: !!opts.lowPoly });
       m.group.position.set((c - 2) * DX, 0, (r - 0.5) * DZ);
       g.add(m.group); modules.push(m);
     }
@@ -628,7 +628,7 @@
     const r2 = box(8, 0.04, 2 * DZ + 40, road, 3 * DX - 8, 0.02, 0); r2.castShadow = false; g.add(r2);
     // bacino di raccolta acqua piovana
     const pond = mesh(new THREE.CircleGeometry(24, 48), new THREE.MeshStandardMaterial({ color: 0x3b8fc6, roughness: 0.15, metalness: 0.2 }), false);
-    pond.rotation.x = -Math.PI / 2; pond.position.set(3 * DX + 24, 0.06, 6); g.add(pond);
+    pond.rotation.x = -Math.PI / 2; pond.position.set(3 * DX + 24, 0.06, 6); tag(pond, 'pond'); g.add(pond);
     const bank = mesh(new THREE.RingGeometry(24, 26.5, 48), M(0xb8a888), false);
     bank.rotation.x = -Math.PI / 2; bank.position.set(3 * DX + 24, 0.05, 6); g.add(bank);
     // edificio logistico + celle frigo
@@ -641,7 +641,7 @@
       p.rotation.x = -15 * DEG; hub.add(p);
     }
     for (let i = 0; i < 4; i++) hub.add(box(3.2, 3.6, 0.1, M(0x3d6f8f), -10 + i * 6, 1.8, 8.06));
-    hub.position.set(3 * DX + 26, 0, -40); g.add(hub);
+    hub.position.set(3 * DX + 26, 0, -40); tag(hub, 'logistica'); g.add(hub);
     // campo fotovoltaico
     const rows = 7, per = 44;
     const pvField = new THREE.InstancedMesh(new THREE.BoxGeometry(2.0, 0.06, 1.1),
@@ -651,7 +651,7 @@
       d.position.set(-2 * DX - 20 + j * 2.25, 1.1, -DZ - 18 - r * 3.4);
       d.rotation.set(-30 * DEG, 0, 0); d.updateMatrix(); pvField.setMatrixAt(k++, d.matrix);
     }
-    pvField.castShadow = true; g.add(pvField);
+    pvField.castShadow = true; tag(pvField, 'fpv'); g.add(pvField);
     // alberi
     const rr = rand(5);
     const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.35, 3, 6), M(0x6b4d32), 140);
@@ -709,7 +709,10 @@
     pad: { name: 'Raffrescamento evaporativo', kind: 'Clima', text: 'Pannello bagnato sulla testata est: d’estate l’aria entra e si raffresca evaporando.' },
     mtank: { name: 'Serbatoio acqua piovana', kind: 'Acqua', text: 'Raccoglie la pioggia dal tetto di vetro: circa 75 m³ di capienza.' },
     hut: { name: 'Locale tecnico', kind: 'Energia', text: 'Batterie, quadro elettrico, dosatori dei nutrienti. Sul tetto altro fotovoltaico.' },
-    mpv: { name: 'Fotovoltaico del modulo', kind: 'Energia', text: '48 pannelli: alimentano pompe, ventole, sensori e il carrello AI.' }
+    mpv: { name: 'Fotovoltaico del modulo', kind: 'Energia', text: '48 pannelli: alimentano pompe, ventole, sensori e il carrello AI.' },
+    pond: { name: 'Bacino dell’acqua piovana', kind: 'Acqua', text: 'Raccoglie la pioggia dei tetti di vetro di tutti i 10 moduli e la rimanda ai serbatoi a ciclo chiuso.' },
+    logistica: { name: 'Edificio logistico', kind: 'Logistica', text: 'Celle frigorifere, confezionamento e partenza dei camion. Sul tetto altro fotovoltaico.' },
+    fpv: { name: 'Campo fotovoltaico', kind: 'Energia', text: 'Pannelli a terra che alimentano pompe, ventole, carrelli AI e celle frigorifere dell’ettaro.' }
   };
 
   root.Serra3D = {

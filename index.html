@@ -7,6 +7,7 @@
 <meta name="description" content="PhytoSight: la serra autonoma che distingue sete e malattia. Team Agronext.">
 <title>PhytoSight</title>
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="leaflet.css">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PhytoSight">
@@ -213,6 +214,7 @@ main{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw) calc(110px + env(saf
 .kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .kv div{background:var(--bg);border-radius:14px;padding:10px 12px}
 .kv b{display:block;font:700 19px/1.2 var(--hf);white-space:nowrap}
+.kv b.wrap{white-space:normal;font-size:16px;line-height:1.25}
 .kv span{font-size:12px;color:var(--muted)}
 .fig{position:relative;min-height:170px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -276,6 +278,101 @@ main{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw) calc(110px + env(saf
 .demo-bar p{margin:0;font-size:15px;line-height:1.35}
 .demo-bar .prog{height:4px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}
 .demo-bar .prog i{display:block;height:100%;background:var(--lime);width:0}
+/* ---------- dentro la serra ---------- */
+.bedtabs .chip b{font-weight:700;margin-left:2px}
+.scene{position:relative;border-radius:var(--r);overflow:hidden;background:linear-gradient(180deg,#eaf6ee,#d7ebdc);box-shadow:var(--sh)}
+.scene svg{display:block;width:100%;height:auto}
+.scene .plant{cursor:pointer;outline:none}
+.scene .plant .sway{transform-box:fill-box;transform-origin:50% 100%;animation:sway 5s ease-in-out infinite}
+.scene .plant:nth-child(2n) .sway{animation-duration:6.2s;animation-delay:-1.4s}
+.scene .plant:focus-visible .sel,.scene .plant.on .sel{opacity:1}
+@keyframes sway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+.scene .drop{animation:fall 1s linear infinite}
+@keyframes fall{from{transform:translateY(-6px);opacity:0}30%{opacity:1}to{transform:translateY(10px);opacity:0}}
+.scene .beam{animation:beam 2.4s ease-in-out infinite}
+@keyframes beam{0%,100%{opacity:.12}50%{opacity:.32}}
+.scene-tag{position:absolute;left:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap}
+.scene-tag .pill{background:rgba(255,255,255,.88)}
+.schema svg{width:100%;height:auto;display:block;margin-top:8px}
+.schema .cell{cursor:pointer}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.pcard{display:grid;gap:12px;align-content:start}
+.pcard .hb{height:10px}
+.care{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.care button{min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;gap:10px;padding:8px 12px;text-align:left;font-weight:600;font-size:14px}
+.care button small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.care button:hover{border-color:var(--leaf)}
+.care button.go{background:var(--leaf);border-color:var(--leaf);color:#fff}
+.care button.go small{color:#dff5e7}
+.diary{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px}
+.diary li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;color:var(--muted)}
+.diary time{font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.mini{border:0;border-radius:18px;background:var(--surf);padding:14px;text-align:left;display:grid;gap:4px}
+.mini b{display:flex;gap:8px;align-items:center;font-size:15px}
+.mini span{font-size:12.5px;color:var(--muted)}
+/* ---------- mappa ---------- */
+.map-search{position:relative;margin-bottom:10px}
+.map-search input{width:100%;min-height:50px;border-radius:14px;border:1px solid var(--line);background:var(--surf);color:var(--ink);padding:0 14px 0 44px;font:16px var(--bf)}
+.map-search>svg{position:absolute;left:14px;top:14px;color:var(--muted)}
+.map-res{position:absolute;left:0;right:0;top:54px;z-index:500;background:var(--bg);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.18);overflow:hidden}
+.map-res button{display:flex;width:100%;justify-content:space-between;gap:10px;border:0;background:none;padding:12px 14px;text-align:left;min-height:48px}
+.map-res button:hover,.map-res button:focus-visible{background:var(--surf)}
+.map-res span{color:var(--muted);font-size:13px}
+.map-res p{margin:0;padding:8px 14px;font-size:12px;color:var(--muted);background:var(--surf)}
+.mapwrap{position:relative;z-index:0;isolation:isolate;height:min(62vh,640px);min-height:380px;border-radius:var(--r);overflow:hidden;box-shadow:var(--sh);background:#aad3df}
+#map{position:absolute;inset:0}
+@media (min-width:900px){.mapwrap{height:min(74vh,720px)}}
+.leaflet-container{background:#aad3df;font:13px var(--bf)}
+.map-tools{position:absolute;right:10px;top:10px;z-index:1100;display:grid;gap:8px;justify-items:end}
+.map-tools .seg{background:rgba(255,255,255,.92);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.map-tools .seg button[aria-pressed=true]{background:var(--forest);color:#fff}
+.map-tools .tb{width:44px;height:44px;border-radius:14px;border:0;background:rgba(255,255,255,.92);color:#0e2219;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.map-note{position:absolute;left:10px;bottom:26px;z-index:1100;background:rgba(10,20,16,.74);color:#fff;font-size:12px;padding:6px 10px;border-radius:10px;max-width:70%}
+.map-load{position:absolute;inset:0;z-index:1200;display:grid;place-items:center;background:#cfe3ea;color:#0e2219;font-weight:600}
+.cm{display:inline-flex;align-items:center;gap:5px;transform:translate(-6px,-50%);white-space:nowrap;cursor:pointer}
+.cm i{width:12px;height:12px;border-radius:50%;background:#0f3d2e;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35);flex:none}
+.cm.minor i{width:9px;height:9px}
+.cm .lab{display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,.94);color:#0e2219;border-radius:999px;padding:2px 8px 2px 4px;font:600 12px/1.4 var(--bf);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+.cm .lab b{font:700 12px/1 var(--hf);color:#fff;border-radius:999px;padding:3px 6px;background:#1f9d57}
+.cm .lab b:empty{display:none}
+.cm .lab svg{width:16px;height:16px}
+.cm.on .lab{background:#0f3d2e;color:#fff}
+.cm.nolab .lab{display:none}
+.cm.left{flex-direction:row-reverse;transform:translate(calc(-100% + 6px),-50%)}
+.cm.left .lab{padding:2px 4px 2px 8px}
+.z-low .cm:not(.on) .wi{display:none}
+.z-low .cm:not(.big):not(.on) .nm{display:none}
+.z-low .cm:not(.big):not(.on) .lab{padding-right:3px}
+.cm.gone{display:none}
+.z-low .gm{width:26px;height:26px;margin:-13px 0 0 -13px;border-width:2px}
+.z-low .gm svg{width:14px;height:14px}
+.z-low .gm::after{inset:-5px}
+.gm{width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:#c6f25e;border:3px solid #0f3d2e;display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.35);position:relative;cursor:pointer}
+.gm svg{width:20px;height:20px;color:#0f3d2e}
+.gm::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid #c6f25e;animation:pulse 2.2s ease-out infinite}
+.gm.warn{background:#ffd06b}.gm.warn::after{border-color:#ffd06b}
+.gm.on{transform:scale(1.18);background:#fff}
+@keyframes pulse{from{opacity:.9;transform:scale(.7)}to{opacity:0;transform:scale(1.6)}}
+.sites{display:grid;gap:8px}
+.site{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;border:0;background:var(--surf);border-radius:16px;padding:10px 12px;text-align:left;width:100%}
+.site .ic{width:44px;height:44px;border-radius:14px;background:#c6f25e;color:#0f3d2e;display:grid;place-items:center}
+.site .ic.warn{background:#ffd06b}
+.site b{display:block;font-size:15px}
+.site span{font-size:12.5px;color:var(--muted)}
+.site[aria-pressed=true]{outline:2px solid var(--leaf)}
+.citylist{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:6px 14px}
+.citylist h4{grid-column:1/-1;margin:14px 0 2px;font:600 13px var(--bf);color:var(--muted)}
+.city{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;border-bottom:1px solid var(--line);background:none;padding:10px 2px;min-height:46px;text-align:left;width:100%}
+.city b{font-weight:600}
+.city span{font:600 15px var(--hf);white-space:nowrap}
+.city.cur b::after{content:" · meteo attuale";font-weight:500;color:var(--leaf);font-size:12.5px}
+.wxline{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--bg)}
+.wxline svg{width:40px;height:40px}
+.wxline b{font:700 24px var(--hf)}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.btnrow a.btn{text-decoration:none}
 .foot{margin:34px 2px 0;font-size:12.5px;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between}
 @media(max-width:600px){.wx-meta{grid-template-columns:repeat(2,minmax(0,1fr))}.wx-t{font-size:48px}.health{width:100px;height:100px}.health .v b{font-size:28px}.flow-stats b{font-size:19px}}
 </style>
@@ -315,6 +412,11 @@ main{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw) calc(110px + env(saf
     <symbol id="i-co2" viewBox="0 0 24 24"><path d="M7 17a4 4 0 1 1 1.5-7.7A6 6 0 0 1 20 11a3 3 0 0 1-1 5.8z"/></symbol>
     <symbol id="i-lux" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></symbol>
     <symbol id="i-flask" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/><path d="M7 15h10"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+    <symbol id="i-gh" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M4 20v-9l8-6 8 6v9"/><path d="M8 20v-6h8v6M12 5v15"/></symbol>
+    <symbol id="i-cut" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
     <symbol id="i-logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#0b2e22" stroke="none"/><path d="M50 12C30 12 14 23 14 40c0 4 2 9 2 9s5-2 9-2c16 0 25-15 25-35z" fill="#37c26f" stroke="none"/><path d="M16 49c6-10 14-17 26-23" stroke="#0b2e22" stroke-width="2.5" fill="none"/><circle cx="31" cy="33" r="8.5" fill="#0b2e22" stroke="none"/><circle cx="31" cy="33" r="5" fill="none" stroke="#c6f25e" stroke-width="2"/><circle cx="31" cy="33" r="1.8" fill="#c6f25e" stroke="none"/></symbol>
   </defs>
 </svg>
@@ -335,7 +437,7 @@ main{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw) calc(110px + env(saf
         <h1 id="h-home">Buonasera, Agronext</h1>
         <p id="h-sum">La serra è sotto controllo.</p>
         <div class="status" id="h-status"></div>
-        <button class="demo-btn" id="btn-demo"><svg class="i" style="width:18px;height:18px"><use href="#i-play"/></svg>Demo per la giuria · 45 s</button>
+        <button class="demo-btn" id="btn-demo"><svg class="i" style="width:18px;height:18px"><use href="#i-play"/></svg>Demo per la giuria · 50 s</button>
       </div>
       <div class="health" role="img" id="health" aria-label="Salute della serra">
         <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="rgba(255,255,255,.14)" stroke-width="12" fill="none"/><circle id="health-arc" cx="60" cy="60" r="52" stroke="#c6f25e" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327" style="transition:stroke-dashoffset 1s ease"/></svg>
@@ -368,6 +470,10 @@ main{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw) calc(110px + env(saf
         <div><h3>Scatta una foto a una pianta</h3><p>Ti dico in pochi secondi se è sana, se ha sete o se è malata.</p></div>
         <span class="round"><svg class="i" style="width:28px;height:28px"><use href="#i-camera"/></svg></span>
       </button>
+      <div class="duo">
+        <button class="mini" data-go="dentro"><b><svg class="i"><use href="#i-leaf"/></svg>Entra nella serra</b><span id="mini-dentro">16 piante da vedere e curare</span></button>
+        <button class="mini" data-go="mappa"><b><svg class="i"><use href="#i-map"/></svg>Mappa d’Italia</b><span id="mini-mappa">Meteo e serre in tutta Italia</span></button>
+      </div>
       <div>
         <div class="sec-h" style="margin-top:8px"><h3>Ultimi avvisi</h3><button class="link" data-go="avvisi">Vedi tutti</button></div>
         <ul class="feed" id="home-feed"></ul>
@@ -425,7 +531,10 @@ main{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw) calc(110px + env(saf
 
 <!-- ============================ SERRA ============================ -->
 <section class="view" id="v-serra" aria-labelledby="h-serra">
-  <div class="page-h"><h2 id="h-serra">La serra adesso</h2><p>Energia, batterie dei dispositivi, clima e acqua, aggiornati ogni 2 secondi.</p></div>
+  <div class="page-h row between" style="flex-wrap:wrap;align-items:flex-end;gap:12px">
+    <div><h2 id="h-serra">La serra adesso</h2><p>Energia, batterie dei dispositivi, clima e acqua, aggiornati ogni 2 secondi.</p></div>
+    <div class="seg" role="group" aria-label="Parte della serra"><button data-go="dentro" aria-pressed="false">Piante</button><button data-go="serra" aria-pressed="true">Energia e dispositivi</button></div>
+  </div>
   <div class="grid two">
     <div class="grid">
       <article class="flow" aria-labelledby="flow-h">
@@ -486,11 +595,61 @@ main{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw) calc(110px + env(saf
   <p class="demo-note">Dati dei sensori dimostrativi. Per i dati veri collega la centralina nelle Impostazioni.</p>
 </section>
 
+<!-- ============================ DENTRO LA SERRA ============================ -->
+<section class="view" id="v-dentro" aria-labelledby="h-dentro">
+  <div class="page-h row between" style="flex-wrap:wrap;align-items:flex-end;gap:12px">
+    <div><h2 id="h-dentro">Dentro la serra</h2><p>Tocca una piantina per vedere come sta e curarla da qui.</p></div>
+    <div class="seg" role="group" aria-label="Parte della serra"><button data-go="dentro" aria-pressed="true">Piante</button><button data-go="serra" aria-pressed="false">Energia e dispositivi</button></div>
+  </div>
+  <div class="grid two">
+    <div class="grid">
+      <div class="chips bedtabs" id="bedtabs" role="group" aria-label="Bancale"></div>
+      <div class="scene" id="scene"></div>
+      <div class="card plain schema">
+        <div class="row between"><h3>Schema della serra</h3><span class="small muted">vista dall’alto · tocca una pianta</span></div>
+        <div id="schema"></div>
+        <div class="legend"><span><i style="background:#1f9d57"></i>sana</span><span><i style="background:#e39a12"></i>sete o troppa acqua</span><span><i style="background:#e0492f"></i>malata</span><span><i style="background:#2b93d6"></i>in ripresa</span></div>
+      </div>
+    </div>
+    <article class="card pcard" id="pcard" aria-live="polite"></article>
+  </div>
+  <p class="demo-note">Piante e cure simulate in modo realistico per la dimostrazione.</p>
+</section>
+
+<!-- ============================ MAPPA ============================ -->
+<section class="view" id="v-mappa" aria-labelledby="h-mappa">
+  <div class="page-h"><h2 id="h-mappa">L’Italia di PhytoSight</h2><p>Tocca una città per vederne il meteo e sceglierla per l’app. I segnaposto verdi sono serre PhytoSight dimostrative: avvicinati per vederle dal satellite o aprile in 3D.</p></div>
+  <div class="map-search">
+    <svg class="i"><use href="#i-search"/></svg>
+    <input id="map-q" type="search" placeholder="Cerca una città o un paese…" autocomplete="off" aria-label="Cerca una città">
+    <div class="map-res" id="map-res" hidden></div>
+  </div>
+  <div class="mapwrap" id="mapwrap">
+    <div id="map"></div>
+    <div class="map-load" id="map-load">Preparo la mappa d’Italia…</div>
+    <div class="map-tools">
+      <div class="seg" id="map-layer" role="group" aria-label="Tipo di mappa"><button data-l="mappa" aria-pressed="true">Mappa</button><button data-l="satellite" aria-pressed="false">Satellite</button></div>
+      <button class="tb" id="map-me" aria-label="Usa la mia posizione"><svg class="i"><use href="#i-pin"/></svg></button>
+      <button class="tb" id="map-all" aria-label="Mostra tutta l’Italia"><svg class="i"><use href="#i-target"/></svg></button>
+    </div>
+    <div class="map-note" id="map-note" hidden></div>
+  </div>
+  <div class="grid two" style="margin-top:14px">
+    <article class="card" id="map-card" aria-live="polite"></article>
+    <div>
+      <div class="sec-h" style="margin-top:0"><h3>Serre PhytoSight</h3><span class="small muted">posizioni dimostrative</span></div>
+      <div class="sites" id="site-list"></div>
+    </div>
+  </div>
+  <div class="sec-h"><h3>Tutte le città</h3><span class="small muted" id="city-count"></span></div>
+  <div class="citylist" id="city-list"></div>
+</section>
+
 <!-- ============================ 3D ============================ -->
 <section class="view" id="v-modello-3d" aria-labelledby="h-3d">
   <div class="page-h row between" style="flex-wrap:wrap;align-items:flex-end">
     <div><h2 id="h-3d">La serra in 3D</h2><p>Gira, ingrandisci e tocca un componente per vedere cosa fa e come sta.</p></div>
-    <div class="seg" id="m3d-seg" role="group" aria-label="Modello"><button data-m="proto" aria-pressed="true">Prototipo</button><button data-m="module" aria-pressed="false">Serra 1.000 m²</button></div>
+    <div class="seg" id="m3d-seg" role="group" aria-label="Modello"><button data-m="proto" aria-pressed="true">Prototipo</button><button data-m="module" aria-pressed="false">Modulo 1.000 m²</button><button data-m="farm" aria-pressed="false">Campo 1 ha</button></div>
   </div>
   <div class="v3d-wrap" id="v3d">
     <div class="v3d-load" id="v3d-load"><div><svg class="i" style="width:40px;height:40px;color:#1f9d57"><use href="#i-cube"/></svg><p id="v3d-load-t">Preparo il modello 3D…</p></div></div>
@@ -531,10 +690,10 @@ main{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw) calc(110px + env(saf
 <nav class="tabs" aria-label="Sezioni">
   <ul>
     <li><button class="tab" data-go="home"><svg class="i"><use href="#i-home"/></svg>Home</button></li>
-    <li><button class="tab" data-go="serra"><svg class="i"><use href="#i-serra"/></svg>Serra</button></li>
+    <li><button class="tab" data-go="dentro"><svg class="i"><use href="#i-serra"/></svg>Serra</button></li>
     <li><button class="tab scan" data-go="scansiona" aria-label="Scansiona una pianta"><span class="fab"><svg class="i"><use href="#i-camera"/></svg></span>Scansiona</button></li>
+    <li><button class="tab" data-go="mappa"><svg class="i"><use href="#i-map"/></svg>Mappa</button></li>
     <li><button class="tab" data-go="modello-3d"><svg class="i"><use href="#i-cube"/></svg>3D</button></li>
-    <li><button class="tab" data-go="avvisi"><svg class="i"><use href="#i-bell"/></svg>Avvisi</button></li>
   </ul>
 </nav>
 
@@ -563,6 +722,7 @@ main{max-width:1120px;margin:0 auto;padding:0 max(14px,3vw) calc(110px + env(saf
 <div class="sheet" id="sheet-dev" role="dialog" aria-modal="true" aria-labelledby="dev-h"><div class="grab"></div><div id="dev-body"></div></div>
 
 <script src="config.js"></script>
+<script src="luoghi.js"></script>
 <script src="serra3d.js"></script>
 <script src="app.js"></script>
 </body>

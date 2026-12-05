@@ -34,14 +34,7 @@ function dayOfYear(d) { const s = new Date(d.getFullYear(), 0, 0); return Math.f
 function seeded(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 
 /* ======================= città e impostazioni ======================= */
-const CITIES = [
-  ['Roma', 41.89, 12.48], ['Milano', 45.46, 9.19], ['Napoli', 40.85, 14.27], ['Torino', 45.07, 7.69], ['Palermo', 38.12, 13.36],
-  ['Genova', 44.41, 8.93], ['Bologna', 44.49, 11.34], ['Firenze', 43.77, 11.26], ['Bari', 41.12, 16.87], ['Catania', 37.5, 15.09],
-  ['Venezia', 45.44, 12.32], ['Verona', 45.44, 10.99], ['Messina', 38.19, 15.55], ['Padova', 45.41, 11.88], ['Trieste', 45.65, 13.78],
-  ['Brescia', 45.54, 10.21], ['Bergamo', 45.7, 9.67], ['Trento', 46.07, 11.12], ['Ancona', 43.62, 13.52], ['Perugia', 43.11, 12.39],
-  ['Pescara', 42.46, 14.21], ['Latina', 41.47, 12.9], ['Salerno', 40.68, 14.77], ['Foggia', 41.46, 15.55], ['Lecce', 40.35, 18.17],
-  ['Reggio Calabria', 38.11, 15.65], ['Cagliari', 39.22, 9.12], ['Sassari', 40.73, 8.56], ['Siracusa', 37.08, 15.29], ['Ragusa', 36.93, 14.73]
-];
+const CITIES = (window.PS_CITTA || [['Roma', 'Lazio', 41.893, 12.483, 1]]).map(c => [c[0], c[2], c[3]]);
 const CFG = window.PS_CONFIG || {};
 const settings = Object.assign({ city: CFG.city || 'Roma', lat: CFG.lat || 41.89, lon: CFG.lon || 12.48, model: CFG.model || '', hub: CFG.hub || '' }, store.get('settings', {}));
 
@@ -129,6 +122,7 @@ async function loadWeather() {
     const r = await fetch(u, { signal: ctl.signal }); clearTimeout(to);
     if (!r.ok) throw new Error('http ' + r.status);
     WX.data = normWeather(await r.json()); WX.demo = false;
+    if (!NET.ok) { NET.ok = true; if (MAP.ready) { setMapLayer(MAP.layer); $('#map-note').hidden = true; MAP.wxAt = 0; loadCityWx(); } }
   } catch (e) {
     WX.data = demoWeather(settings.lat, settings.lon); WX.demo = true;
   }
@@ -292,12 +286,13 @@ function tick() {
   // storico per i mini grafici
   const H = S.hist; const avgM = (S.beds.A.m + S.beds.B.m + S.beds.C.m) / 3;
   [['t', S.air.t], ['m', avgM], ['b', S.batt.soc], ['l', S.tank.lvl]].forEach(([k, v]) => { H[k].push(v); if (H[k].length > 40) H[k].shift(); });
+  plantTick();
   checkThresholds();
   renderLive();
 }
 function health() {
   let s = 100;
-  if (S.c3 === 'sick') s -= 7;
+  s -= 7 * PLANTS.filter(p => p.issue && !p.rec).length; s -= 2 * PLANTS.filter(p => p.thirst || p.wet).length / 6;
   Object.values(S.beds).forEach(b => { if (b.m < 30) s -= 8; else if (b.m < 38) s -= 3; if (b.m > 85) s -= 4; });
   DEV.forEach(d => { if (d.onBuf) s -= 3; if (d.buf != null && d.buf < 20) s -= 5; });
   if (S.batt.soc < 25) s -= 10;
@@ -425,9 +420,9 @@ function renderHome() {
   $('#health-arc').style.strokeDashoffset = (327 * (1 - hs / 100)).toFixed(1);
   $('#health').setAttribute('aria-label', `Salute della serra: ${hs} su 100`);
   const issues = [];
-  if (S.c3 === 'sick') issues.push('1 pianta da controllare');
+  const sk = PLANTS.filter(p => p.issue && !p.rec).length; if (sk) issues.push(sk === 1 ? '1 pianta da curare' : `${sk} piante da curare`);
+  const th = ['A', 'B', 'C'].filter(b => S.beds[b].m < 35); if (th.length) issues.push(`bancale ${th.join(' e ')} con sete`);
   if (devById('cam2').onBuf) issues.push('1 cavo da ricollegare');
-  Object.entries(S.beds).forEach(([k, b]) => { if (b.m < 30) issues.push(`bancale ${k} secco`); });
   $('#h-sum').textContent = issues.length ? 'Quasi tutto a posto: ' + issues.join(', ') + '.' : 'Tutto sotto controllo.';
   $('#h-status').innerHTML = [
     `<span class="pill">${ico('therm', 'width:15px;height:15px')}${fmt(S.air.t, 1)} °C in serra</span>`,
@@ -435,6 +430,9 @@ function renderHome() {
     S.irr ? `<span class="pill alert">${ico('drop', 'width:15px;height:15px')}Irrigo il bancale ${S.irr.bed}</span>` : '',
     S.capturing ? `<span class="pill alert">${ico('eye', 'width:15px;height:15px')}Foto in corso</span>` : ''
   ].join('');
+  const toCure = PLANTS.filter(p => pState(p).k !== 'ok').length;
+  $('#mini-dentro').textContent = toCure ? `16 piante · ${toCure} da curare` : '16 piante, tutte sane';
+  $('#mini-mappa').textContent = `${CITTA.length} città · ${SERRE.length} serre PhytoSight`;
   const avgM = (S.beds.A.m + S.beds.B.m + S.beds.C.m) / 3;
   $('#tiles').innerHTML = [
     ['therm', 'In serra', fmt(S.air.t, 1), '°C', `fuori ${WX.data ? fmt(WX.data.now.t, 0) : '–'} °C`, S.hist.t, '#e0492f'],
@@ -844,7 +842,8 @@ function openDevice(id) {
 const V3 = { ready: false, loading: false, mode: 'proto', night: false, rot: true, scenes: {}, cur: null, sel: null, selPoint: null, want: null, tween: null };
 const PARTS = {
   proto: ['plantC3', 'cam1', 'cam2', 'valveA', 'soilA', 'controller', 'tank', 'pump', 'fan', 'led', 'pv', 'battery'],
-  module: ['gantry', 'nft', 'mpv', 'mtank', 'hut', 'fans', 'pad']
+  module: ['gantry', 'nft', 'mpv', 'mtank', 'hut', 'fans', 'pad'],
+  farm: ['gantry', 'nft', 'pond', 'logistica', 'fpv']
 };
 async function init3D() {
   if (V3.ready || V3.loading || V3.failed) return;
@@ -892,12 +891,13 @@ function size3D() {
 }
 function buildScene(mode) {
   const scene = new THREE.Scene();
-  const proto = mode === 'proto';
-  const env = Serra3D.environment(scene, proto ? { ground: 40, shadowSize: 5, night: V3.night, sunPos: [6, 10, -8] } : { ground: 240, shadowSize: 50, night: V3.night });
-  const obj = proto ? Serra3D.buildPrototype() : Serra3D.buildModule();
+  const proto = mode === 'proto', farm = mode === 'farm';
+  Serra3D.environment(scene, proto ? { ground: 40, shadowSize: 5, night: V3.night, sunPos: [6, 10, -8] } : farm ? { ground: 700, shadowSize: 170, night: V3.night, sunPos: [-140, 95, 70] } : { ground: 240, shadowSize: 50, night: V3.night });
+  const obj = proto ? Serra3D.buildPrototype() : farm ? Serra3D.buildFarm({ lowPoly: true }) : Serra3D.buildModule();
   scene.add(obj.group);
   if (V3.night) { const a = new THREE.AmbientLight(0x6070a0, 0.35); scene.add(a); }
-  return { scene, obj, mode, view: proto ? { pos: [3.6, 2.4, -3.8], target: [0, 0.75, -0.35], min: 1.2, max: 14 } : { pos: [42, 24, -48], target: [0, 2, 0], min: 4, max: 160 } };
+  const view = proto ? { pos: [3.6, 2.4, -3.8], target: [0, 0.75, -0.35], min: 1.2, max: 14 } : farm ? { pos: [150, 105, 185], target: [20, 0, 0], min: 20, max: 650 } : { pos: [42, 24, -48], target: [0, 2, 0], min: 4, max: 160 };
+  return { scene, obj, mode, view };
 }
 function setScene(mode) {
   V3.mode = mode;
@@ -926,7 +926,7 @@ function focusHot(id) {
   const o = findHot(id); if (!o) return;
   const box = new THREE.Box3().setFromObject(o);
   const c = box.getCenter(new THREE.Vector3()); const sz = box.getSize(new THREE.Vector3()).length();
-  const dist = clamp(sz * 2.6, V3.cur.mode === 'proto' ? 1.4 : 10, V3.cur.mode === 'proto' ? 6 : 90);
+  const dist = clamp(sz * 2.6, V3.cur.mode === 'proto' ? 1.4 : V3.cur.mode === 'farm' ? 25 : 10, V3.cur.mode === 'proto' ? 6 : V3.cur.mode === 'farm' ? 320 : 90);
   const dir = new THREE.Vector3().subVectors(V3.cam.position, V3.ctl.target).normalize();
   if (dir.y < 0.25) { dir.y = 0.35; dir.normalize(); }
   V3.tween = { t0: performance.now(), d: 800, fromP: V3.cam.position.clone(), fromT: V3.ctl.target.clone(), toP: c.clone().addScaledVector(dir, dist), toT: c.clone() };
@@ -956,7 +956,8 @@ function liveFor(id) {
   const bed = (id.match(/^(?:bed|soil|valve)([ABC])$/) || [])[1];
   if (bed) return `<span class="pill info">Terreno ${fmt(S.beds[bed].m)}%</span>${S.irr && S.irr.bed === bed ? '<span class="pill info">Irrigazione in corso</span>' : ''}`;
   const map = {
-    plantC3: `<span class="pill bad">Foglie gialle</span><span class="pill info">Terreno C ${fmt(S.beds.C.m)}%</span>`,
+    plantC3: (() => { const p = plantById('C3'), st = pState(p); return `<span class="pill ${st.cls}">${st.label}</span><span class="pill">Salute ${fmt(p.h)}%</span><span class="pill info">Terreno C ${fmt(S.beds.C.m)}%</span>`; })(),
+    pond: '<span class="pill info">Raccoglie i tetti di 10 moduli</span>', logistica: '<span class="pill">Celle frigo e confezionamento</span>', fpv: '<span class="pill">308 pannelli a terra</span>',
     battery: `<span class="pill ok">${fmt(S.batt.soc)}%</span><span class="pill">${S.pvW - S.loadW > 0 ? 'in carica' : 'in uso'}</span>`,
     pv: `<span class="pill">${fmt(S.pvW)} W adesso</span><span class="pill">${fmt(S.prod)} Wh oggi</span>`,
     tank: `<span class="pill info">Livello ${fmt(S.tank.lvl)}%</span><span class="pill">EC ${fmt(S.tank.ec, 1)} · pH ${fmt(S.tank.ph, 1)}</span>`,
@@ -969,9 +970,13 @@ function liveFor(id) {
 function renderInfo3D(id) {
   const el = $('#info3d');
   if (!id) {
-    el.innerHTML = V3.mode === 'proto'
+    const site = V3.site && V3.mode !== 'proto' ? `<p class="kicker">Serra dimostrativa di ${esc(V3.site.nome)} · ${esc(V3.site.zona)}</p>` : '';
+    el.innerHTML = site + (V3.mode === 'proto'
       ? '<h3>Il prototipo del team</h3><p class="muted" style="margin:0">Serra da 2,4 × 1,6 m con 3 bancali, 2 telecamere AI, irrigazione a goccia a ciclo chiuso e 2 pannelli solari. Tocca un pezzo o scegli dalla lista.</p>'
-      : '<h3>Modulo di produzione · 1.000 m²</h3><p class="muted" style="margin:0">Serra in vetro da 40 × 25 m con 18 banconi idroponici e 12.960 piante. Al posto di una telecamera per pianta, un carrello con 6 telecamere scorre sopra le file: i cerchi rossi sono le piante malate che ha trovato.</p>';
+      : V3.mode === 'farm'
+      ? '<h3>Campo da 1 ettaro · 10 moduli</h3><p class="muted" style="margin:0">Dieci serre da 1.000 m² in due file, il bacino che raccoglie la pioggia, l’edificio logistico e il campo fotovoltaico. Circa 259 tonnellate di verdura l’anno. Il modulo in primo piano ha le piante visibili.</p>'
+      : '<h3>Modulo di produzione · 1.000 m²</h3><p class="muted" style="margin:0">Serra in vetro da 40 × 25 m con 18 banconi idroponici e 12.960 piante. Al posto di una telecamera per pianta, un carrello con 6 telecamere scorre sopra le file: i cerchi rossi sono le piante malate che ha trovato.</p>') + (V3.site && V3.mode !== 'proto' ? `<div><button class="btn ghost" data-back="mappa">${ico('map')}Torna alla mappa</button></div>` : '');
+    const bk = el.querySelector('[data-back]'); if (bk) bk.addEventListener('click', () => go('mappa'));
     return;
   }
   const inf = Serra3D.INFO[id] || { name: id, kind: '', text: '' };
@@ -1011,24 +1016,530 @@ function loop3D(ts) {
   last3D = t;
 }
 
+/* ======================= dentro la serra ======================= */
+const KIND = { A: 'lettuce', B: 'basil', C: 'tomato' };
+const KNAME = { A: 'Lattuga', B: 'Basilico', C: 'Pomodorino' };
+const PLANTS = [];
+(function () {
+  const r = seeded(11);
+  ['A', 'B', 'C'].forEach(b => {
+    const n = b === 'C' ? 4 : 6;
+    for (let i = 1; i <= n; i++) {
+      const h = 88 + Math.round(r() * 8);
+      PLANTS.push({ id: b + i, bed: b, kind: KIND[b], name: KNAME[b], age: (b === 'C' ? 36 : 18) + Math.round(r() * 9), h, base: h, issue: null, rec: false, iso: false, trim: 0, photo: Date.now() - (10 + Math.round(r() * 25)) * 60000, log: [] });
+    }
+  });
+  const c3 = PLANTS.find(p => p.id === 'C3');
+  Object.assign(c3, { issue: 'giallo', h: 58, photo: Date.now() - 52 * 60000 });
+  c3.log.push({ t: Date.now() - 52 * 60000, txt: 'Camera AI 2: foglie gialle, terreno umido' });
+})();
+const plantById = id => PLANTS.find(p => p.id === id);
+const sickPlants = () => PLANTS.filter(p => p.issue && !p.rec);
+const D = { bed: 'C', sel: 'C3', sig: '' };
+function logP(p, txt) { p.log.unshift({ t: Date.now(), txt }); if (p.log.length > 8) p.log.pop(); }
+function pState(p) {
+  if (p.issue === 'giallo') return p.rec ? { k: 'rec', label: 'In ripresa', cls: 'info', col: '#2b93d6' } : { k: 'sick', label: p.iso ? 'Isolata · foglie gialle' : 'Foglie gialle', cls: 'bad', col: '#e0492f' };
+  if (p.thirst) return { k: 'thirst', label: 'Ha sete', cls: 'warn', col: '#e39a12' };
+  if (p.wet) return { k: 'wet', label: 'Troppa acqua', cls: 'warn', col: '#e39a12' };
+  return { k: 'ok', label: 'Sana', cls: 'ok', col: '#1f9d57' };
+}
+function plantTick() {
+  PLANTS.forEach(p => {
+    const m = S.beds[p.bed].m;
+    p.thirst = m < 35; p.wet = m > 85;
+    if (p.issue === 'giallo') {
+      if (p.rec) {
+        p.h = Math.min(90, p.h + 0.5);
+        if (p.h >= 82) {
+          p.issue = null; p.rec = false; p.iso = false; p.trim = 0;
+          logP(p, 'Foglie di nuovo verdi: era una carenza di nutrienti');
+          notify({ cat: 'plant', title: `Pianta ${p.id} guarita`, body: 'Le foglie sono tornate verdi: era una carenza di nutrienti, non un virus.' });
+        }
+      }
+    } else if (p.thirst) p.h = Math.max(45, p.h - 0.04);
+    else if (p.wet) p.h = Math.max(45, p.h - 0.03);
+    else p.h = Math.min(p.base, p.h + 0.08);
+  });
+  S.c3 = plantById('C3').issue && !plantById('C3').rec ? 'sick' : 'ok';
+}
+const BASEC = { lettuce: [100, 50, 45], basil: [132, 46, 33], tomato: [116, 40, 34] };
+function leafCol(p, light) {
+  const b = BASEC[p.kind]; let y = 0;
+  if (p.issue === 'giallo') y = clamp((86 - p.h) / 28, 0, 1); else if (p.thirst) y = 0.22; else if (p.wet) y = 0.12;
+  return `hsl(${lerp(b[0], 50, y).toFixed(0)} ${lerp(b[1], 66, y).toFixed(0)}% ${(lerp(b[2], 50, y) + (light || 0)).toFixed(0)}%)`;
+}
+const f1 = v => v.toFixed(1);
+function spots(p, cx, cy, r) {
+  if (p.issue !== 'giallo') return '';
+  const n = Math.max(0, 5 - p.trim * 2 - (p.rec ? 2 : 0)); const rr = seeded(p.id.charCodeAt(1) * 31);
+  let g = '';
+  for (let i = 0; i < n; i++) g += `<circle cx="${f1(cx + (rr() - .5) * r * 2)}" cy="${f1(cy + (rr() - .5) * r)}" r="${f1(1.6 + rr() * 2)}" fill="${i % 2 ? '#8a6a2a' : '#d8b93a'}" opacity=".85"/>`;
+  return g;
+}
+function svgLettuce(p, x, y, s) {
+  const droop = p.thirst ? 1.22 : 1, n = 9; let g = '';
+  const order = Array.from({ length: n }, (_, k) => k).sort((a, b) => Math.abs(b - (n - 1) / 2) - Math.abs(a - (n - 1) / 2));
+  order.forEach(k => {
+    const a = (-78 + k * 156 / (n - 1)) * droop, rad = a * Math.PI / 180;
+    const cx = x + Math.sin(rad) * 14 * s, cy = y - 9 * s - Math.cos(rad) * 8 * s + (p.thirst ? Math.abs(Math.sin(rad)) * 5 * s : 0);
+    g += `<ellipse cx="${f1(cx)}" cy="${f1(cy)}" rx="${f1(15 * s)}" ry="${f1(8.5 * s)}" transform="rotate(${(a * 0.85).toFixed(0)} ${f1(cx)} ${f1(cy)})" fill="${leafCol(p, k % 2 ? 5 : -3)}" stroke="rgba(0,40,10,.2)" stroke-width=".8"/>`;
+  });
+  g += `<ellipse cx="${x}" cy="${f1(y - 17 * s)}" rx="${f1(10 * s)}" ry="${f1(9 * s)}" fill="${leafCol(p, 13)}" stroke="rgba(0,40,10,.15)" stroke-width=".8"/>`;
+  return g + spots(p, x, y - 14 * s, 13 * s);
+}
+function svgBasil(p, x, y, s) {
+  const H = 56 * s;
+  let g = `<path d="M${x} ${y} C ${f1(x - 3 * s)} ${f1(y - H * .4)}, ${f1(x + 3 * s)} ${f1(y - H * .7)}, ${x} ${f1(y - H)}" stroke="#5d7f35" stroke-width="${f1(2.6 * s)}" fill="none"/>`;
+  for (let k = 0; k < 5; k++) {
+    const yy = y - H * (0.2 + k * 0.17), w = (12 - k * 1.3) * s, ang = p.thirst ? 60 : 26;
+    [-1, 1].forEach(sd => {
+      const cx = x + sd * w * 0.9, cy = yy + (p.thirst ? 5 * s : 0);
+      g += `<ellipse cx="${f1(cx)}" cy="${f1(cy)}" rx="${f1(w)}" ry="${f1(w * 0.56)}" transform="rotate(${sd * ang} ${f1(cx)} ${f1(cy)})" fill="${leafCol(p, k % 2 ? 6 : 0)}" stroke="rgba(0,40,10,.22)" stroke-width=".8"/>`;
+    });
+  }
+  g += `<ellipse cx="${x}" cy="${f1(y - H - 3 * s)}" rx="${f1(6.5 * s)}" ry="${f1(5.5 * s)}" fill="${leafCol(p, 10)}"/>`;
+  return g + spots(p, x, y - H * .5, 12 * s);
+}
+function svgTomato(p, x, y, s) {
+  const H = 118 * s, sick = p.issue === 'giallo' && !p.rec;
+  let g = `<line x1="${f1(x + 13 * s)}" y1="${y}" x2="${f1(x + 13 * s)}" y2="${f1(y - H - 8 * s)}" stroke="#b08a5a" stroke-width="${f1(2.6 * s)}" stroke-linecap="round"/>`;
+  g += `<path d="M${x} ${y} C ${f1(x - 6 * s)} ${f1(y - H * .35)}, ${f1(x + 8 * s)} ${f1(y - H * .65)}, ${f1(x + 2 * s)} ${f1(y - H)}" stroke="#4d7a2c" stroke-width="${f1(3.2 * s)}" fill="none"/>`;
+  for (let k = 0; k < 7; k++) {
+    const yy = y - H * (0.16 + k * 0.12), sd = k % 2 ? 1 : -1, ang = p.thirst ? 42 : 12;
+    for (let j = 0; j < 3; j++) {
+      const cx = x + sd * (7 + j * 7.5) * s, cy = yy + j * 2 * s + (p.thirst ? j * 3.5 * s : 0);
+      g += `<ellipse cx="${f1(cx)}" cy="${f1(cy)}" rx="${f1(7 * s)}" ry="${f1(4 * s)}" transform="rotate(${sd * (ang + j * 9)} ${f1(cx)} ${f1(cy)})" fill="${leafCol(p, j * 3)}" stroke="rgba(0,40,10,.2)" stroke-width=".7"/>`;
+    }
+  }
+  const fr = sick ? [[-6, .34, '#e7a03a'], [9, .5, '#e7a03a']] : [[-8, .3, '#d7322a'], [10, .42, '#e04a2e'], [-5, .55, '#e7a03a'], [7, .24, '#c92a22'], [-11, .46, '#d7322a']];
+  fr.forEach(f => { const cx = x + f[0] * s, cy = y - H * f[1]; g += `<circle cx="${f1(cx)}" cy="${f1(cy)}" r="${f1(5.4 * s)}" fill="${f[2]}"/><circle cx="${f1(cx - 1.6 * s)}" cy="${f1(cy - 1.8 * s)}" r="${f1(1.5 * s)}" fill="#fff" opacity=".5"/>`; });
+  return g + spots(p, x, y - H * .55, 16 * s);
+}
+function sceneSVG() {
+  const b = D.bed, list = PLANTS.filter(p => p.bed === b), n = list.length;
+  const soil = 196, xs = list.map((_, i) => 74 + i * (290 / (n - 1)));
+  const camX = b === 'A' ? 130 : b === 'C' ? 270 : 200, scanning = !!S.capturing;
+  let g = `<svg viewBox="0 0 400 272" role="group" aria-label="Bancale ${b}, ${KNAME[b]}: ${n} piante">
+  <defs><linearGradient id="dBg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f6fcf7"/><stop offset="1" stop-color="#d4eadb"/></linearGradient>
+  <linearGradient id="dWood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#b17b45"/><stop offset="1" stop-color="#875a2f"/></linearGradient>
+  <linearGradient id="dSoil" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#5a3f2c"/><stop offset="1" stop-color="#3a281c"/></linearGradient>
+  <linearGradient id="dBeam" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3fe6ff" stop-opacity=".55"/><stop offset="1" stop-color="#3fe6ff" stop-opacity="0"/></linearGradient></defs>
+  <rect width="400" height="272" fill="url(#dBg)"/>
+  <g stroke="#fff" stroke-opacity=".9" stroke-width="2"><path d="M0 46 L200 6 L400 46"/><path d="M0 46V200M100 26V200M200 6V200M300 26V200M400 46V200" stroke-opacity=".55"/><path d="M0 120H400" stroke-opacity=".4"/></g>
+  <g fill="#fff" opacity=".35"><path d="M210 6 L250 6 L120 200 L80 200Z"/><path d="M300 26 L325 30 L230 200 L205 200Z"/></g>
+  <rect x="40" y="22" width="320" height="5" rx="2" fill="#c8d0d6"/>
+  <path d="M${camX - 14} 34 L${camX + 14} 34 L${camX + 150} ${soil} L${camX - 150} ${soil}Z" fill="url(#dBeam)" class="${scanning ? 'beam' : ''}" opacity="${scanning ? '.3' : '.14'}"/>
+  <g transform="translate(${camX - 11} 22)"><rect width="22" height="14" rx="3" fill="#1d2329"/><circle cx="11" cy="13" r="4.5" fill="#0a0c10" stroke="#3a4650"/><circle cx="18" cy="4" r="1.8" fill="${scanning ? '#ff4a3d' : '#5a1410'}"/></g>
+  <rect x="14" y="${soil - 10}" width="372" height="18" rx="6" fill="url(#dSoil)"/>`;
+  // sensore del terreno
+  const m = S.beds[b].m;
+  g += `<g transform="translate(26 ${soil - 52})"><rect x="6" y="18" width="4" height="40" fill="#eef1ec"/><rect x="-6" y="0" width="28" height="20" rx="4" fill="#fff" stroke="#cfd8d1"/><text x="8" y="14" font-size="10" font-weight="700" text-anchor="middle" fill="${m < 35 ? '#b9750a' : '#145b8f'}">${fmt(m)}%</text></g>`;
+  // piante
+  list.forEach((p, i) => {
+    const x = xs[i], st = pState(p), s = (p.kind === 'tomato' ? 0.95 : 1.05) * (0.85 + Math.min(p.age, 40) / 40 * 0.25);
+    const draw = p.kind === 'lettuce' ? svgLettuce(p, x, soil - 6, s) : p.kind === 'basil' ? svgBasil(p, x, soil - 6, s) : svgTomato(p, x, soil - 6, s);
+    const top = p.kind === 'tomato' ? soil - 128 * s : p.kind === 'basil' ? soil - 76 * s : soil - 42 * s;
+    let badge = '';
+    if (st.k === 'sick') badge = `<g transform="translate(${f1(x + 14)} ${f1(top)})"><circle r="9" fill="#e0492f" stroke="#fff" stroke-width="2"/><text y="4" font-size="12" font-weight="800" text-anchor="middle" fill="#fff">!</text></g>`;
+    else if (st.k === 'thirst') badge = `<g transform="translate(${f1(x + 14)} ${f1(top)})"><circle r="9" fill="#e39a12" stroke="#fff" stroke-width="2"/><path d="M0 -5 C 3 -1, 4 1, 4 2.5 A4 4 0 0 1 -4 2.5 C -4 1, -3 -1, 0 -5Z" fill="#fff"/></g>`;
+    else if (st.k === 'rec') badge = `<g transform="translate(${f1(x + 14)} ${f1(top)})"><circle r="9" fill="#2b93d6" stroke="#fff" stroke-width="2"/><path d="M0 -5 L4 0 H1.5 V5 H-1.5 V0 H-4Z" fill="#fff"/></g>`;
+    g += `<g class="plant${D.sel === p.id ? ' on' : ''}" data-p="${p.id}" tabindex="0" role="button" aria-label="Pianta ${p.id}, ${p.name}: ${st.label}">
+      <ellipse class="sel" cx="${f1(x)}" cy="${soil - 2}" rx="30" ry="7" fill="none" stroke="#0f3d2e" stroke-width="3" opacity="0"/>
+      ${p.iso ? `<ellipse cx="${f1(x)}" cy="${f1(soil - 2 - (soil - top) / 2)}" rx="34" ry="${f1((soil - top) / 2 + 12)}" fill="none" stroke="#e0492f" stroke-width="2" stroke-dasharray="5 5"/>` : ''}
+      <rect x="${f1(x - 30)}" y="${f1(top - 12)}" width="60" height="${f1(soil - top + 12)}" fill="transparent"/>
+      <g class="sway">${draw}</g>${badge}</g>`;
+  });
+  // irrigazione a goccia
+  g += `<line x1="20" y1="${soil + 4}" x2="380" y2="${soil + 4}" stroke="#1d2329" stroke-width="2.5"/>`;
+  xs.forEach((x, i) => {
+    g += `<circle cx="${f1(x - 18)}" cy="${soil + 4}" r="2.6" fill="#2b93d6"/>`;
+    if (S.irr && S.irr.bed === b) g += `<circle class="drop" cx="${f1(x - 18)}" cy="${soil + 8}" r="2.4" fill="#5ec8ff" style="animation-delay:${(i * 0.17).toFixed(2)}s"/>`;
+  });
+  // bancale di legno
+  g += `<rect x="14" y="${soil + 8}" width="372" height="58" rx="6" fill="url(#dWood)"/><g stroke="#6e4825" stroke-opacity=".45"><path d="M14 ${soil + 27}H386M14 ${soil + 46}H386"/></g>`;
+  list.forEach((p, i) => { g += `<text x="${f1(xs[i])}" y="${soil + 42}" font-size="13" font-weight="700" text-anchor="middle" fill="#fff" opacity=".92">${p.id}</text>`; });
+  g += `<text x="372" y="${soil + 60}" font-size="10" text-anchor="end" fill="#fff" opacity=".8">Bancale ${b} · ${KNAME[b]}</text></svg>`;
+  return g;
+}
+function schemaSVG() {
+  const rows = { A: 44, B: 88, C: 132 };
+  let g = `<svg viewBox="0 0 400 176" role="group" aria-label="Schema della serra vista dall'alto">
+  <rect x="8" y="10" width="384" height="156" rx="12" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/>
+  <line x1="8" y1="88" x2="352" y2="88" stroke="currentColor" stroke-opacity=".08" stroke-width="30"/>
+  <g font-size="10" fill="currentColor" opacity=".6"><text x="170" y="24">Camera AI 1</text><text x="262" y="24">Camera AI 2</text></g>
+  <rect x="148" y="14" width="16" height="10" rx="2" fill="#1d2329"/><rect x="240" y="14" width="16" height="10" rx="2" fill="#1d2329"/>
+  <g transform="translate(354 60)"><rect width="30" height="56" rx="8" fill="#2b93d6" opacity=".85"/><text x="15" y="32" font-size="9" fill="#fff" text-anchor="middle">acqua</text></g>`;
+  ['A', 'B', 'C'].forEach(b => {
+    const y = rows[b], list = PLANTS.filter(p => p.bed === b), n = list.length;
+    g += `<rect x="40" y="${y - 15}" width="300" height="30" rx="8" fill="#a8743f" opacity=".22"/><text x="24" y="${y + 5}" font-size="14" font-weight="700" fill="currentColor">${b}</text>`;
+    list.forEach((p, i) => {
+      const x = 66 + i * (248 / (n - 1)), st = pState(p), on = D.sel === p.id;
+      g += `<g class="cell" data-p="${p.id}" tabindex="0" role="button" aria-label="Pianta ${p.id}: ${st.label}">
+        <rect x="${f1(x - 20)}" y="${y - 17}" width="40" height="34" fill="transparent"/>
+        ${on ? `<circle cx="${f1(x)}" cy="${y}" r="15" fill="none" stroke="currentColor" stroke-width="2.5"/>` : ''}
+        ${p.iso ? `<circle cx="${f1(x)}" cy="${y}" r="15" fill="none" stroke="#e0492f" stroke-width="2" stroke-dasharray="3 3"/>` : ''}
+        <circle cx="${f1(x)}" cy="${y}" r="11" fill="${st.col}"/><text x="${f1(x)}" y="${y + 3.5}" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">${p.id}</text></g>`;
+    });
+  });
+  return g + '</svg>';
+}
+function plantAdvice(p, st) {
+  const m = S.beds[p.bed].m;
+  if (st.k === 'sick') return `Foglie gialle con il terreno umido (${fmt(m)}%): non è sete. Prima prova con i nutrienti: se è una carenza, in pochi giorni le foglie nuove tornano verdi. Se resta gialla, isolala: può essere un virus portato dagli afidi.`;
+  if (st.k === 'rec') return 'Nutrienti dati: le foglie nuove stanno tornando verdi. Era probabilmente una carenza, non un virus.';
+  if (st.k === 'thirst') return `Il terreno del bancale ${p.bed} è al ${fmt(m)}%: la pianta ha sete e le foglie si afflosciano. Annaffia il bancale: in un’ora si riprende.`;
+  if (st.k === 'wet') return `Terreno al ${fmt(m)}%: troppa acqua, le radici rischiano di marcire. Non annaffiare e accendi la ventola.`;
+  return `Sta bene: foglie verdi e terreno al ${fmt(m)}%. La telecamera la ricontrolla da sola ogni 30 minuti.`;
+}
+function renderPcard() {
+  const p = plantById(D.sel); if (!p) return;
+  const st = pState(p), m = S.beds[p.bed].m;
+  const hc = p.h < 60 ? 'var(--alert)' : p.h < 80 ? 'var(--warn)' : 'var(--leaf)';
+  const careBtn = (c, icon, t, sub, go) => `<button data-c="${c}" class="${go ? 'go' : ''}">${ico(icon)}<span>${t}<small>${sub}</small></span></button>`;
+  $('#pcard').innerHTML = `
+  <div class="row between"><div><p class="kicker">Bancale ${p.bed} · ${p.name}</p><h3 style="font-size:24px">Pianta ${p.id}</h3></div><span class="pill ${st.cls}">${st.label}</span></div>
+  <div><div class="row between small"><span>Salute</span><b>${fmt(p.h)}%</b></div><div class="bar hb"><i style="width:${p.h}%;background:${hc}"></i></div></div>
+  <div class="kv">
+    <div><b>${fmt(m)}%</b><span>terreno del bancale</span></div>
+    <div><b>${fmt(S.air.t, 1)} °C</b><span>aria in serra</span></div>
+    <div><b>${p.age} giorni</b><span>età</span></div>
+    <div><b>${ago(p.photo)}</b><span>ultima foto AI</span></div>
+  </div>
+  <p style="margin:0">${plantAdvice(p, st)}</p>
+  <div class="care">
+    ${careBtn('water', 'drop', 'Annaffia', `2 min sul bancale ${p.bed}`, st.k === 'thirst')}
+    ${careBtn('feed', 'flask', 'Nutrienti', `EC ${fmt(S.tank.ec, 1)} mS/cm`, st.k === 'sick')}
+    ${careBtn('trim', 'cut', 'Togli foglie rovinate', 'con forbici pulite')}
+    ${careBtn('iso', 'shield', p.iso ? 'Togli isolamento' : 'Isola la pianta', 'evita i contagi')}
+    ${careBtn('photo', 'eye', 'Foto dalla Camera AI', 'analisi in 3 secondi')}
+    ${careBtn('scan', 'camera', 'Scansiona col telefono', 'usa la fotocamera')}
+  </div>
+  <div><h3 style="font-size:15px;margin-bottom:6px">Diario della pianta</h3>${p.log.length ? `<ul class="diary">${p.log.map(l => `<li><time>${hhmm(new Date(l.t))}</time><span>${esc(l.txt)}</span></li>`).join('')}</ul>` : '<p class="small muted" style="margin:0">Nessuna cura ancora. Le tue azioni appariranno qui.</p>'}</div>`;
+}
+function renderDentro(force) {
+  const sig = JSON.stringify([D.bed, D.sel, !!S.irr && S.irr.bed, !!S.capturing, Math.round(S.tank.ec * 10), PLANTS.map(p => [Math.round(p.h), p.issue, p.rec, p.iso, p.trim, p.thirst, p.wet, p.log.length, Math.round(S.beds[p.bed].m)])]);
+  if (!force && sig === D.sig) return;
+  D.sig = sig;
+  $('#bedtabs').innerHTML = ['A', 'B', 'C'].map(b => {
+    const bad = PLANTS.filter(p => p.bed === b && pState(p).k !== 'ok').length;
+    return `<button class="chip" data-bed="${b}" aria-pressed="${D.bed === b}">${b} · ${KNAME[b]} <b>${fmt(S.beds[b].m)}%</b>${bad ? ` <span class="pill warn" style="padding:0 6px">${bad}</span>` : ''}</button>`;
+  }).join('');
+  $('#scene').innerHTML = sceneSVG() + `<div class="scene-tag"><span class="pill">${ico('therm', 'width:14px;height:14px')}${fmt(S.air.t, 1)} °C</span><span class="pill">${ico('drop', 'width:14px;height:14px')}aria ${fmt(S.air.rh)}%</span>${S.irr && S.irr.bed === D.bed ? '<span class="pill info">Irrigazione in corso</span>' : ''}${S.capturing ? '<span class="pill alert">Foto in corso</span>' : ''}</div>`;
+  $('#schema').innerHTML = schemaSVG();
+  renderPcard();
+}
+function selectPlant(id) { const p = plantById(id); if (!p) return; D.sel = id; D.bed = p.bed; renderDentro(true); }
+function care(c) {
+  const p = plantById(D.sel), b = S.beds[p.bed];
+  if (c === 'water') {
+    if (b.m > 75) { toast({ cat: 'water', level: 'warn', title: 'Meglio di no', body: `Il terreno del bancale ${p.bed} è già al ${fmt(b.m)}%: troppa acqua fa marcire le radici.` }); logP(p, 'Annaffiatura saltata: terreno già umido'); }
+    else if (S.irr) toast({ cat: 'water', title: 'Sto già irrigando', body: `Bancale ${S.irr.bed}: aspetta che finisca.` });
+    else { startIrrigation(p.bed); logP(p, `Annaffiato il bancale ${p.bed} (2 minuti a goccia)`); }
+  }
+  if (c === 'feed') {
+    if (S.tank.ec > 2.05) toast({ cat: 'water', level: 'warn', title: 'Basta nutrienti', body: `EC già a ${fmt(S.tank.ec, 1)} mS/cm: troppi sali bruciano le radici.` });
+    else {
+      S.tank.ec = Math.min(2.2, S.tank.ec + 0.2);
+      if (p.issue === 'giallo' && !p.rec) { p.rec = true; logP(p, `Nutrienti nell’acqua (EC ${fmt(S.tank.ec, 1)}): seguo le foglie nuove`); notify({ cat: 'plant', title: `Nutrienti per la pianta ${p.id}`, body: 'Se era una carenza, le foglie nuove torneranno verdi a breve.' }); }
+      else { logP(p, `Nutrienti aggiunti (EC ${fmt(S.tank.ec, 1)} mS/cm)`); toast({ cat: 'water', title: 'Nutrienti aggiunti', body: `EC dell’acqua ora ${fmt(S.tank.ec, 1)} mS/cm.` }); }
+    }
+  }
+  if (c === 'trim') {
+    if (p.issue) { p.trim = Math.min(3, p.trim + 1); p.h = Math.min(90, p.h + 5); logP(p, 'Tolte le foglie rovinate'); }
+    else toast({ cat: 'plant', title: 'Non serve', body: 'Le foglie sono sane: meglio lasciarle sulla pianta.' });
+  }
+  if (c === 'iso') {
+    if (p.issue || p.iso) { p.iso = !p.iso; logP(p, p.iso ? 'Isolata dalle piante vicine' : 'Isolamento tolto'); if (p.iso) notify({ cat: 'plant', title: `Pianta ${p.id} isolata`, body: 'Così un eventuale virus non passa alle vicine.' }); }
+    else toast({ cat: 'plant', title: 'Non serve', body: 'È sana: non c’è bisogno di isolarla.' });
+  }
+  if (c === 'photo') {
+    const cam = p.bed === 'A' ? 'cam1' : 'cam2';
+    capture(cam, true);
+    toast({ cat: 'plant', title: `${devById(cam).name} scatta`, body: `Inquadro la pianta ${p.id}…` });
+    setTimeout(() => {
+      p.photo = Date.now(); const st = pState(p);
+      logP(p, 'Foto AI: ' + ({ ok: 'pianta sana', thirst: 'foglie mosce e terreno secco, è sete', rec: 'foglie nuove più verdi', wet: 'terreno fradicio, rischio marciume', sick: 'foglie gialle con terreno umido, non è sete' })[st.k]);
+      renderDentro(true);
+    }, 2700);
+  }
+  if (c === 'scan') { pickBed(p.bed); go('scansiona'); return; }
+  renderDentro(true);
+}
+
+/* ======================= mappa d'Italia ======================= */
+const NET = { ok: false };
+const MAP = { ready: false, loading: false, m: null, layer: 'mappa', layers: {}, cm: {}, sm: {}, wx: {}, wxAt: 0, sel: null, q: '' };
+const CITTA = window.PS_CITTA || [];
+const SERRE = window.PS_SERRE || [];
+const TIPO = { modulo: 'Modulo da 1.000 m²', campo: 'Campo da 1 ettaro · 10 moduli' };
+const PIANTE = { modulo: 12960, campo: 129600 }, RESA = { modulo: 26, campo: 259 };
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ');
+function kmBetween(a, b, c, d) { const R = 6371, r = Math.PI / 180, x = (d - b) * r * Math.cos((a + c) / 2 * r), y = (c - a) * r; return Math.sqrt(x * x + y * y) * R; }
+const gmaps = (lat, lon) => `https://www.google.com/maps/@?api=1&map_action=map&center=${lat},${lon}&zoom=18&basemap=satellite`;
+const gstreet = (lat, lon) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lon}`;
+function tempCol(t) { return t == null ? '#566a60' : t < 3 ? '#2b6fd6' : t < 9 ? '#2b93d6' : t < 15 ? '#1f9d57' : t < 22 ? '#8aa81f' : t < 28 ? '#e39a12' : '#e0492f'; }
+async function loadCityWx() {
+  if (Date.now() - MAP.wxAt < 15 * 60000) return;
+  MAP.wxAt = Date.now();
+  let ok = false;
+  if (NET.ok) {
+    try {
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${CITTA.map(c => c[2]).join(',')}&longitude=${CITTA.map(c => c[3]).join(',')}&current=temperature_2m,weather_code,is_day&timezone=Europe%2FRome`;
+      const r = await fetch(u); if (!r.ok) throw 0;
+      const j = await r.json(); const arr = Array.isArray(j) ? j : [j];
+      arr.forEach((x, i) => { if (CITTA[i] && x.current) MAP.wx[CITTA[i][0]] = { t: x.current.temperature_2m, code: x.current.weather_code, isDay: x.current.is_day, live: true }; });
+      ok = true;
+    } catch (e) { ok = false; }
+  }
+  if (!ok) CITTA.forEach(c => { const w = demoWeather(c[2], c[3]).now; MAP.wx[c[0]] = { t: w.t, code: w.code, isDay: w.isDay, live: false }; });
+  paintCityWx(); renderCityList();
+}
+function paintCityWx() {
+  CITTA.forEach(c => {
+    const mk = MAP.cm[c[0]]; if (!mk) return; const el = mk.getElement(); if (!el) return;
+    const w = MAP.wx[c[0]]; const b = el.querySelector('b'), ic = el.querySelector('.wi');
+    if (w && b) { b.textContent = Math.round(w.t) + '°'; b.style.background = tempCol(w.t); }
+    if (w && ic) ic.innerHTML = wxIcon(w.code, w.isDay);
+  });
+  declutter();
+}
+function siteShapes(s) {
+  const lat = s.lat, lon = s.lon, k = 111320, kl = k * Math.cos(lat * Math.PI / 180);
+  const P = (dx, dz) => [lat + dz / k, lon + dx / kl];
+  const R = (cx, cz, w, h) => [P(cx - w / 2, cz - h / 2), P(cx + w / 2, cz - h / 2), P(cx + w / 2, cz + h / 2), P(cx - w / 2, cz + h / 2)];
+  const glass = { color: '#ffffff', weight: 1.5, fillColor: '#bfe9ff', fillOpacity: 0.6 }, pv = { color: '#1d3d78', weight: 1, fillColor: '#1d3d78', fillOpacity: 0.85 };
+  const g = L.layerGroup();
+  if (s.tipo === 'campo') {
+    for (let r = 0; r < 2; r++) for (let c = 0; c < 5; c++) L.polygon(R((c - 2) * 46, (r - 0.5) * 33, 40, 25), glass).addTo(g);
+    L.circle(P(162, 6), { radius: 24, color: '#ffffff', weight: 1.5, fillColor: '#2b93d6', fillOpacity: 0.8 }).addTo(g);
+    L.polygon(R(-62, -62, 99, 24), pv).addTo(g);
+    L.polygon(R(164, -40, 30, 16), { color: '#fff', weight: 1, fillColor: '#ece7de', fillOpacity: 0.9 }).addTo(g);
+  } else {
+    L.polygon(R(0, 0, 40, 25), glass).addTo(g);
+    L.polygon(R(0, -24, 36, 10), pv).addTo(g);
+    L.circle(P(26, -6), { radius: 2.6, color: '#fff', weight: 1, fillColor: '#2b93d6', fillOpacity: 0.9 }).addTo(g);
+  }
+  return g;
+}
+async function initMap() {
+  if (MAP.ready || MAP.loading) return;
+  MAP.loading = true;
+  try {
+    await loadScript(new URL('leaflet.js', location.href).href);
+    await loadScript(new URL('italia.js', location.href).href);
+  } catch (e) { $('#map-load').textContent = 'Non riesco a caricare la mappa. Controlla la connessione e riapri questa pagina.'; MAP.loading = false; return; }
+  const m = L.map('map', { zoomControl: true, minZoom: 5, maxZoom: 19, zoomSnap: 0.5, maxBounds: [[33, 2], [50, 24]], maxBoundsViscosity: 0.8 });
+  MAP.m = m;
+  m.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+  m.createPane('base'); m.getPane('base').style.zIndex = 150;
+  L.geoJSON(window.PS_ITALIA, { pane: 'base', interactive: false, style: f => f.properties.it ? { color: '#2f6b4f', weight: 1.2, fillColor: '#eef3e6', fillOpacity: 1 } : { color: '#a9b8ad', weight: 0.7, fillColor: '#dfe4dc', fillOpacity: 1 } }).addTo(m);
+  MAP.layers.mappa = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · © <a href="https://carto.com/attributions">CARTO</a>' });
+  MAP.layers.satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, attribution: 'Immagini © Esri, Maxar, Earthstar Geographics' });
+  setMapLayer(MAP.layer);
+  // città
+  CITTA.forEach(c => {
+    const icon = L.divIcon({ className: '', iconSize: null, iconAnchor: [0, 0], html: `<div class="cm ${c[4] ? 'major' : 'minor'}${TOP.indexOf(c[0]) > -1 && TOP.indexOf(c[0]) < 11 ? ' big' : ''}"><i></i><span class="lab"><span class="wi"></span><b></b><span class="nm">${esc(c[0])}</span></span></div>` });
+    MAP.cm[c[0]] = L.marker([c[2], c[3]], { icon, title: c[0], keyboard: true, riseOnHover: true, zIndexOffset: c[4] ? 200 : 0 }).addTo(m).on('click', () => selectCity(c));
+  });
+  // serre dimostrative
+  SERRE.forEach(s => {
+    const icon = L.divIcon({ className: '', iconSize: null, iconAnchor: [0, 0], html: `<div class="gm ${s.stato === 'warn' ? 'warn' : ''}"><svg class="i"><use href="#i-gh"/></svg></div>` });
+    MAP.sm[s.id] = L.marker([s.lat + 55 / 111320, s.lon], { icon, title: 'Serra PhytoSight ' + s.nome, zIndexOffset: 1000, keyboard: true }).addTo(m).on('click', () => selectSite(s));
+    siteShapes(s).addTo(m);
+  });
+  const wrap = $('#mapwrap');
+  const zc = () => { wrap.classList.toggle('z-low', m.getZoom() < 6.5); declutter(); };
+  m.on('zoomend', zc); m.on('moveend resize', () => declutter());
+  italyView(false); MAP.viewSet = m.getSize().x > 0;
+  zc();
+  new ResizeObserver(() => { m.invalidateSize(); if (!MAP.viewSet && m.getSize().x > 0) { MAP.viewSet = true; if (!MAP.sel) italyView(false); } }).observe(wrap);
+  MAP.ready = true; MAP.loading = false;
+  $('#map-load').hidden = true;
+  if (!NET.ok) { const n = $('#map-note'); n.hidden = false; n.textContent = 'Senza connessione vedi la mappa disegnata: le foto dal satellite e il meteo dal vivo arrivano online.'; }
+  loadCityWx();
+  if (!MAP.sel) renderMapCard();
+  if (MAP.want) { const w = MAP.want; MAP.want = null; w(); }
+}
+// Etichette delle città senza sovrapposizioni: prima le più famose, poi le altre se c'è spazio
+const TOP = ['Roma', 'Milano', 'Napoli', 'Torino', 'Firenze', 'Venezia', 'Bologna', 'Palermo', 'Bari', 'Genova', 'Cagliari', 'Catania', 'Verona', 'Trieste', 'Perugia', 'Ancona', 'Pescara', 'Reggio Calabria', 'Trento', 'Bolzano', 'Potenza', 'Catanzaro', 'Campobasso', 'L’Aquila', 'Aosta', 'Lecce', 'Sassari', 'Messina', 'Pisa', 'Siena', 'Padova', 'Salerno', 'Udine', 'Bergamo', 'Brescia', 'Parma', 'Rimini', 'Taranto', 'Foggia', 'Agrigento', 'Siracusa', 'Ragusa'];
+let ORDER = null, dcT = 0;
+function declutter() {
+  if (!MAP.m) return;
+  cancelAnimationFrame(dcT);
+  dcT = requestAnimationFrame(() => {
+    const m = MAP.m;
+    if (!ORDER) { const rank = n => { const i = TOP.indexOf(n); return i < 0 ? 999 : i; }; ORDER = CITTA.slice().sort((a, b) => (rank(a[0]) - rank(b[0])) || (b[4] - a[4])); }
+    const sel = MAP.sel && MAP.sel.type === 'city' ? MAP.sel.c[0] : null;
+    const els = ORDER.map(c => { const mk = MAP.cm[c[0]]; const el = mk && mk.getElement() && mk.getElement().firstChild; if (el) el.classList.remove('nolab', 'gone', 'left'); return el; });
+    const sz = els.map(el => el ? [el.offsetWidth, el.offsetHeight] : [0, 0]);
+    const W = m.getSize(), boxes = [], hit = b => boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+    const r = MAP.m.getZoom() < 6.5 ? 12 : 20;
+    SERRE.forEach(s => { const p = m.latLngToContainerPoint(MAP.sm[s.id] ? MAP.sm[s.id].getLatLng() : [s.lat, s.lon]); boxes.push([p.x - r, p.y - r, p.x + r, p.y + r]); });
+    const list = ORDER.map((c, i) => [c, els[i], sz[i]]);
+    if (sel) { const k = list.findIndex(x => x[0][0] === sel); if (k > 0) list.unshift(list.splice(k, 1)[0]); }
+    list.forEach(([c, el, [w, h]]) => {
+      if (!el) return;
+      const p = m.latLngToContainerPoint([c[2], c[3]]);
+      if (p.x < -60 || p.y < -30 || p.x > W.x + 60 || p.y > W.y + 30) return;
+      const full = [p.x - 8, p.y - h / 2 - 2, p.x - 6 + w + 3, p.y + h / 2 + 2], left = [p.x + 8 - w - 3, full[1], p.x + 8, full[3]], dot = [p.x - 8, p.y - 8, p.x + 8, p.y + 8];
+      const fits = b => b[0] > 0 && b[2] < W.x - 4 && b[1] > 0 && b[3] < W.y;
+      if (c[0] === sel || (fits(full) && !hit(full))) boxes.push(full);
+      else if (fits(left) && !hit(left)) { el.classList.add('left'); boxes.push(left); }
+      else if (!hit(dot)) { el.classList.add('nolab'); boxes.push(dot); }
+      else el.classList.add('gone');
+    });
+  });
+}
+function italyView(fly) {
+  const m = MAP.m; if (!m) return;
+  if (m.getSize().x < 520) { const z = m.getSize().x < 330 ? 5 : 5.5; fly ? m.flyTo([42.1, 12.8], z, { duration: 1 }) : m.setView([42.1, 12.8], z); }
+  else { const z = m.getSize().y >= 470 ? 5.5 : 5; fly ? m.flyTo([41.85, 12.6], z, { duration: 1 }) : m.setView([41.85, 12.6], z); }
+}
+function setMapLayer(l) {
+  MAP.layer = l;
+  $$('#map-layer button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === l ? 'true' : 'false'));
+  if (!MAP.m || !NET.ok) return;
+  Object.entries(MAP.layers).forEach(([k, lay]) => { if (k === l) { if (!MAP.m.hasLayer(lay)) lay.addTo(MAP.m); } else if (MAP.m.hasLayer(lay)) MAP.m.removeLayer(lay); });
+}
+function markOn() {
+  Object.entries(MAP.cm).forEach(([k, mk]) => { const el = mk.getElement(); if (el) el.firstChild.classList.toggle('on', !!MAP.sel && MAP.sel.type === 'city' && MAP.sel.c[0] === k); });
+  Object.entries(MAP.sm).forEach(([k, mk]) => { const el = mk.getElement(); if (el) el.firstChild.classList.toggle('on', !!MAP.sel && MAP.sel.type === 'site' && MAP.sel.s.id === k); });
+  declutter();
+  $$('#site-list .site').forEach(b => b.setAttribute('aria-pressed', !!MAP.sel && MAP.sel.type === 'site' && MAP.sel.s.id === b.dataset.site ? 'true' : 'false'));
+}
+function wxLine(w, where) {
+  if (!w) return `<div class="wxline"><span class="muted">Meteo in arrivo…</span></div>`;
+  return `<div class="wxline">${wxIcon(w.code, w.isDay)}<div><b>${fmt(Math.round(w.t))} °C</b><div class="small muted">${(WMO[w.code] || WMO[2])[0]}${where ? ' · ' + esc(where) : ''}${w.live ? '' : ' · dimostrativo'}</div></div></div>`;
+}
+async function pointWx(lat, lon) {
+  if (NET.ok) {
+    try { const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,is_day&timezone=auto`); if (!r.ok) throw 0; const j = await r.json(); return { t: j.current.temperature_2m, code: j.current.weather_code, isDay: j.current.is_day, live: true }; } catch (e) { /* uso il dimostrativo */ }
+  }
+  const w = demoWeather(lat, lon).now; return { t: w.t, code: w.code, isDay: w.isDay, live: false };
+}
+function renderMapCard() {
+  const el = $('#map-card'), sel = MAP.sel;
+  if (!sel) {
+    el.innerHTML = `<h3>Scegli dove guardare</h3><p class="muted" style="margin:6px 0 12px">Tocca una città sulla mappa per vedere il meteo e usarla nell’app, oppure un segnaposto verde per visitare una serra PhytoSight.</p><div class="wxline">${ico('pin', 'width:22px;height:22px')}<div><b style="font-size:18px">${esc(settings.city)}</b><div class="small muted">città del meteo adesso</div></div></div>`;
+    return;
+  }
+  if (sel.type === 'city') {
+    const c = sel.c, w = MAP.wx[c[0]] || sel.w, isCur = settings.city === c[0];
+    const near = SERRE.map(s => [s, kmBetween(c[2], c[3], s.lat, s.lon)]).sort((a, b) => a[1] - b[1])[0];
+    el.innerHTML = `<div class="row between"><div><p class="kicker">${esc(c[1] || 'Italia')}</p><h3 style="font-size:24px">${esc(c[0])}</h3></div>${isCur ? '<span class="pill ok">Meteo dell’app</span>' : ''}</div>
+      ${wxLine(w)}
+      <div class="btnrow">${isCur ? '' : `<button class="btn" data-a="use">${ico('check')}Usa per il meteo</button>`}<button class="btn ghost" data-a="near">${ico('gh')}Serra più vicina · ${fmt(near[1])} km</button></div>`;
+    el.querySelector('[data-a="near"]').addEventListener('click', () => { selectSite(near[0]); MAP.m.flyTo([near[0].lat, near[0].lon], 9, { duration: 1.2 }); });
+    const u = el.querySelector('[data-a="use"]'); if (u) u.addEventListener('click', () => useCity(c));
+    return;
+  }
+  const s = sel.s, w = sel.w;
+  el.innerHTML = `<div class="row between"><div><p class="kicker">Serra PhytoSight · ${esc(s.zona)}</p><h3 style="font-size:24px">${esc(s.nome)}</h3></div><span class="pill ${s.stato === 'warn' ? 'warn' : 'ok'}">Salute ${s.salute}</span></div>
+    ${wxLine(w, 'meteo qui adesso')}
+    <div class="kv">
+      <div><b>${s.tipo === 'campo' ? '1 ettaro' : '1.000 m²'}</b><span>${s.tipo === 'campo' ? '10 moduli' : 'un modulo'}</span></div>
+      <div><b>${fmt(PIANTE[s.tipo])}</b><span>piante alla volta</span></div>
+      <div><b>≈ ${fmt(RESA[s.tipo])} t</b><span>verdura l’anno</span></div>
+      <div><b class="wrap">${esc(s.coltura)}</b><span>coltura</span></div>
+    </div>
+    <p style="margin:0">${esc(s.nota)}</p>
+    <div class="btnrow">
+      <button class="btn" data-a="zoom">${ico('target')}Avvicinati dal satellite</button>
+      <button class="btn dark" data-a="3d">${ico('cube')}Vedi in 3D</button>
+      <a class="btn ghost" href="${gmaps(s.lat, s.lon)}" target="_blank" rel="noopener">${ico('map')}Google Maps</a>
+      <a class="btn ghost" href="${gstreet(s.lat, s.lon)}" target="_blank" rel="noopener">${ico('eye')}Street View</a>
+    </div>
+    <p class="small muted" style="margin:0">Posizione dimostrativa: la serra è disegnata sulla mappa in scala reale, ma non esiste. Street View mostra la foto più vicina disponibile.</p>`;
+  el.querySelector('[data-a="zoom"]').addEventListener('click', () => { if (NET.ok) setMapLayer('satellite'); MAP.m.flyTo([s.lat, s.lon], s.tipo === 'campo' ? 16.5 : 17.5, { duration: 1.8 }); });
+  el.querySelector('[data-a="3d"]').addEventListener('click', () => open3DSite(s));
+}
+function open3DSite(s) { V3.site = s; V3.want = { mode: s.tipo === 'campo' ? 'farm' : 'module' }; go('modello-3d'); setTimeout(apply3DWant, 60); }
+async function selectSite(s) {
+  MAP.sel = { type: 'site', s, w: null }; markOn(); renderMapCard();
+  const w = await pointWx(s.lat, s.lon);
+  if (MAP.sel && MAP.sel.type === 'site' && MAP.sel.s === s) { MAP.sel.w = w; renderMapCard(); }
+}
+async function selectCity(c, fly) {
+  MAP.sel = { type: 'city', c, w: MAP.wx[c[0]] || null }; markOn(); renderMapCard();
+  if (fly && MAP.m) MAP.m.flyTo([c[2], c[3]], Math.max(MAP.m.getZoom(), 9), { duration: 1.2 });
+  if (!MAP.wx[c[0]]) { const w = await pointWx(c[2], c[3]); if (MAP.sel && MAP.sel.c === c) { MAP.sel.w = w; renderMapCard(); } }
+}
+function useCity(c) {
+  settings.city = c[0]; settings.lat = c[2]; settings.lon = c[3];
+  store.set('settings', settings); loadWeather(); renderMapCard(); renderCityList();
+  const sel = $('#set-city'); if (sel) sel.value = CITIES.some(x => x[0] === c[0]) ? c[0] : '__geo';
+  toast({ cat: 'climate', title: `Meteo di ${c[0]}`, body: 'La Home ora mostra il tempo di questa città.' });
+}
+function renderSites() {
+  $('#site-list').innerHTML = SERRE.map(s => `<button class="site" data-site="${s.id}" aria-pressed="false"><span class="ic ${s.stato === 'warn' ? 'warn' : ''}">${ico('gh')}</span><div><b>${esc(s.nome)}</b><span>${esc(s.zona)} · ${s.tipo === 'campo' ? '1 ettaro' : '1.000 m²'} · ${esc(s.coltura)}</span></div><span class="pill ${s.stato === 'warn' ? 'warn' : 'ok'}">${s.salute}</span></button>`).join('');
+}
+function renderCityList() {
+  const q = norm(MAP.q || '');
+  const list = CITTA.filter(c => !q || norm(c[0]).includes(q) || norm(c[1]).includes(q));
+  let html = '', reg = '';
+  list.forEach(c => {
+    if (c[1] !== reg) { reg = c[1]; html += `<h4>${esc(reg)}</h4>`; }
+    const w = MAP.wx[c[0]];
+    html += `<button class="city${settings.city === c[0] ? ' cur' : ''}" data-city="${esc(c[0])}"><b>${esc(c[0])}</b><span style="color:${w ? tempCol(w.t) : 'inherit'}">${w ? Math.round(w.t) + '°' : ''}</span></button>`;
+  });
+  $('#city-list').innerHTML = html || '<p class="muted">Nessuna città con questo nome nell’elenco: prova la ricerca qui sopra.</p>';
+  $('#city-count').textContent = `${CITTA.length} città · capoluoghi e province più note`;
+}
+let geoT = null;
+function searchPlaces(qRaw) {
+  MAP.q = qRaw; renderCityList();
+  const box = $('#map-res'), q = norm(qRaw.trim());
+  if (!q) { box.hidden = true; return; }
+  const loc = CITTA.filter(c => norm(c[0]).startsWith(q) || norm(c[0]).includes(q)).slice(0, 6);
+  const draw = extra => {
+    let h = loc.map(c => `<button data-pick="l:${esc(c[0])}"><b>${esc(c[0])}</b><span>${esc(c[1])}</span></button>`).join('');
+    if (extra && extra.length) h += '<p>Altri luoghi in Italia</p>' + extra.map((r, i) => `<button data-pick="g:${i}"><b>${esc(r.name)}</b><span>${esc([r.admin2, r.admin1].filter(Boolean).join(' · '))}</span></button>`).join('');
+    if (!h) h = `<p>${NET.ok ? 'Cerco…' : 'Nessuna città nell’elenco con questo nome.'}</p>`;
+    box.innerHTML = h; box.hidden = false;
+  };
+  draw(null);
+  clearTimeout(geoT);
+  if (NET.ok && q.length >= 3) geoT = setTimeout(async () => {
+    try {
+      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(qRaw.trim())}&count=8&language=it&format=json&countryCode=IT`);
+      const j = await r.json(); MAP.geo = (j.results || []).filter(x => !loc.some(c => norm(c[0]) === norm(x.name))).slice(0, 5);
+      if (norm($('#map-q').value.trim()) === q) draw(MAP.geo);
+    } catch (e) { /* niente ricerca online */ }
+  }, 350);
+}
+function pickPlace(v) {
+  $('#map-res').hidden = true;
+  let c = null;
+  if (v.startsWith('l:')) c = CITTA.find(x => x[0] === v.slice(2));
+  else { const r = (MAP.geo || [])[+v.slice(2)]; if (r) c = [r.name, [r.admin2, r.admin1].filter(Boolean).join(' · '), +r.latitude.toFixed(3), +r.longitude.toFixed(3), 0]; }
+  if (!c) return;
+  $('#map-q').value = c[0]; MAP.q = ''; renderCityList();
+  const go2 = () => selectCity(c, true);
+  if (MAP.ready) go2(); else MAP.want = go2;
+}
+
 /* ======================= navigazione ======================= */
-const VIEWS = ['home', 'serra', 'scansiona', 'modello-3d', 'avvisi'];
+const VIEWS = ['home', 'dentro', 'serra', 'scansiona', 'mappa', 'modello-3d', 'avvisi'];
+const TABOF = { home: 'home', dentro: 'dentro', serra: 'dentro', scansiona: 'scansiona', mappa: 'mappa', 'modello-3d': 'modello-3d' };
 let cur = null;
 function go(v) { if (location.hash.slice(1) !== v) location.hash = v; else show(v); }
 function show(v) {
   if (!VIEWS.includes(v)) v = 'home';
   cur = v;
   $$('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
-  $$('.tab').forEach(b => { if (b.dataset.go === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  $$('.tab').forEach(b => { if (b.dataset.go === TABOF[v]) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   window.scrollTo(0, 0);
   if (v === 'modello-3d') { init3D(); setTimeout(size3D, 30); }
   if (v === 'avvisi') { NOTES.forEach(n => { n.read = true; }); unread = 0; setTimeout(renderFeeds, 1500); $('#badge').hidden = true; }
   if (v === 'serra') { renderSerra(); requestAnimationFrame(drawPvChart); }
   if (v === 'home') { renderHome(); requestAnimationFrame(drawSunArc); }
+  if (v === 'dentro') renderDentro(true);
+  if (v === 'mappa') { renderSites(); renderCityList(); if (!MAP.sel) renderMapCard(); initMap(); setTimeout(() => { if (MAP.m) MAP.m.invalidateSize(); }, 60); }
 }
 function renderLive() {
   if (cur === 'home') renderHome();
   if (cur === 'serra') renderSerra();
+  if (cur === 'dentro') renderDentro();
   if (cur === 'modello-3d' && V3.sel) { const row = $('#live3d'); if (row) row.innerHTML = liveFor(V3.sel); }
 }
 
@@ -1038,14 +1549,16 @@ async function runDemo() {
   const id = ++demoRun;
   const bar = $('#demo-bar'), txt = $('#demo-t'), prog = $('#demo-p');
   const steps = [
-    { v: 'home', d: 6000, s: 'PhytoSight controlla la serra giorno e notte: meteo dal vivo, salute delle piante, energia.' },
-    { v: 'home', d: 5000, s: 'Un avviso arriva in tempo reale: la Camera AI 2 ha visto foglie gialle.', f: () => notify({ cat: 'plant', level: 'warn', title: 'Camera AI 2: foglie gialle sulla pianta C3', body: 'Terreno di C al 61%: non sembra sete. Apri per scansionare.', push: true }) },
-    { v: 'scansiona', d: 8000, s: 'Basta una foto: l’AI riconosce l’ingiallimento e il sensore del terreno esclude la sete.', f: () => { pickBed('C'); setShot(sampleCanvas('gialla'), 'Esempio · pianta C3'); analyze(); } },
-    { v: 'serra', d: 7000, s: 'Tutto va a energia solare: 2 pannelli da 100 W, una batteria centrale e batterie tampone sui dispositivi.' },
-    { v: 'modello-3d', d: 8000, s: 'Nel modello 3D ogni componente mostra il suo stato. Ecco la pianta C3.', f: () => { V3.want = { mode: 'proto', focus: 'plantC3' }; setTimeout(apply3DWant, 900); } },
-    { v: 'modello-3d', d: 8000, s: 'Domani: un modulo da 1.000 m² dove un carrello con 6 telecamere controlla 12.960 piante.', f: () => { V3.want = { mode: 'module', focus: 'gantry' }; apply3DWant(); } },
-    { v: 'home', d: 4000, s: 'PhytoSight: dal prototipo al campo. Grazie!' }
+    { v: 'home', d: 5500, s: 'PhytoSight controlla la serra giorno e notte: meteo dal vivo, salute delle piante, energia.' },
+    { v: 'home', d: 4500, s: 'Un avviso arriva in tempo reale: la Camera AI 2 ha visto foglie gialle.', f: () => notify({ cat: 'plant', level: 'warn', title: 'Camera AI 2: foglie gialle sulla pianta C3', body: 'Terreno di C umido: non sembra sete. Apri per curarla.', push: true }) },
+    { v: 'scansiona', d: 7000, s: 'Basta una foto: l’AI riconosce l’ingiallimento e il sensore del terreno esclude la sete.', f: () => { pickBed('C'); setShot(sampleCanvas('gialla'), 'Esempio · pianta C3'); analyze(); } },
+    { v: 'dentro', d: 7500, s: 'Dentro la serra si cura la pianta da qui: nutrienti nell’acqua, e le foglie nuove tornano verdi.', f: () => { selectPlant('C3'); setTimeout(() => { if (plantById('C3').issue && !plantById('C3').rec) care('feed'); }, 2200); } },
+    { v: 'serra', d: 5000, s: 'Tutto va a energia solare: 2 pannelli da 100 W, una batteria centrale e batterie tampone sui dispositivi.' },
+    { v: 'mappa', d: 8000, s: 'La mappa d’Italia: meteo di ogni città e le serre PhytoSight, viste dal satellite in scala reale.', f: () => { const s2 = SERRE[0]; const fly = () => { selectSite(s2); if (NET.ok) setMapLayer('satellite'); MAP.m.flyTo([s2.lat, s2.lon], 16.5, { duration: 3 }); }; setTimeout(() => { if (MAP.ready) fly(); else MAP.want = fly; }, 1500); } },
+    { v: 'modello-3d', d: 8000, s: 'In 3D il campo da un ettaro: 10 moduli, 129.600 piante controllate da carrelli AI.', f: () => { V3.site = SERRE[0]; V3.want = { mode: 'farm' }; setTimeout(apply3DWant, 300); } },
+    { v: 'home', d: 3500, s: 'PhytoSight: dal prototipo al campo, in tutta Italia. Grazie!' }
   ];
+
   const total = steps.reduce((a, b) => a + b.d, 0); let done = 0;
   bar.classList.add('on');
   for (const st of steps) {
@@ -1093,7 +1606,7 @@ function bind() {
   window.addEventListener('hashchange', () => show(location.hash.slice(1)));
   $('#btn-bell').addEventListener('click', () => go('avvisi'));
   $('#btn-settings').addEventListener('click', () => openSheet('sheet-settings'));
-  $('#wx-city').addEventListener('click', () => openSheet('sheet-settings'));
+  $('#wx-city').addEventListener('click', () => go('mappa'));
   $('#scrim').addEventListener('click', closeSheet);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); stopDemo(); } });
   // scansione
@@ -1112,7 +1625,7 @@ function bind() {
   $$('#fan-seg button').forEach(b => b.addEventListener('click', () => setMode('fan', b.dataset.v)));
   $$('#led-seg button').forEach(b => b.addEventListener('click', () => setMode('led', b.dataset.v)));
   // 3D
-  $$('#m3d-seg button').forEach(b => b.addEventListener('click', () => setScene(b.dataset.m)));
+  $$('#m3d-seg button').forEach(b => b.addEventListener('click', () => { V3.site = null; setScene(b.dataset.m); }));
   $('#t-rot').addEventListener('click', () => { V3.rot = !V3.rot; if (V3.ctl) V3.ctl.autoRotate = V3.rot; $('#t-rot').setAttribute('aria-pressed', V3.rot); });
   $('#t-night').addEventListener('click', () => { V3.night = !V3.night; $('#t-night').setAttribute('aria-pressed', V3.night); $('#t-night use').setAttribute('href', V3.night ? '#i-sun' : '#i-moon'); setScene(V3.mode); });
   $('#t-reset').addEventListener('click', () => { if (V3.cur) { resetView(); V3.sel = null; V3.selPoint = null; $('#v3d-pin').style.display = 'none'; renderInfo3D(null); renderParts(); } });
@@ -1145,6 +1658,32 @@ function bind() {
     toast({ cat: 'climate', title: 'Impostazioni salvate', body: `Meteo di ${settings.city}.` });
   });
   $('#set-reset').addEventListener('click', () => { try { localStorage.clear(); } catch (e) { } location.hash = 'home'; location.reload(); });
+  // dentro la serra
+  $('#bedtabs').addEventListener('click', e => { const b = e.target.closest('[data-bed]'); if (!b) return; D.bed = b.dataset.bed; const first = PLANTS.find(p => p.bed === D.bed && pState(p).k !== 'ok') || PLANTS.find(p => p.bed === D.bed); D.sel = first.id; renderDentro(true); });
+  const pickP = e => { const g = e.target.closest('[data-p]'); if (!g) return; selectPlant(g.dataset.p); if (window.innerWidth < 900) setTimeout(() => $('#pcard').scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); };
+  ['#scene', '#schema'].forEach(sel => {
+    $(sel).addEventListener('click', pickP);
+    $(sel).addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-p]')) { e.preventDefault(); selectPlant(e.target.closest('[data-p]').dataset.p); } });
+  });
+  $('#pcard').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (b) care(b.dataset.c); });
+  // mappa
+  $$('#map-layer button').forEach(b => b.addEventListener('click', () => { if (!NET.ok) { toast({ cat: 'climate', title: 'Serve la connessione', body: 'Le immagini dal satellite arrivano solo online.' }); return; } setMapLayer(b.dataset.l); }));
+  $('#map-all').addEventListener('click', () => italyView(true));
+  $('#map-me').addEventListener('click', () => {
+    try {
+      navigator.geolocation.getCurrentPosition(p => {
+        const c = ['La tua posizione', 'Posizione attuale', +p.coords.latitude.toFixed(3), +p.coords.longitude.toFixed(3), 0];
+        if (MAP.ready) selectCity(c, true);
+      }, () => toast({ cat: 'climate', title: 'Posizione non disponibile', body: 'Scegli la città sulla mappa o cercala per nome.' }), { timeout: 8000 });
+    } catch (e) { toast({ cat: 'climate', title: 'Posizione non disponibile', body: 'Scegli la città sulla mappa o cercala per nome.' }); }
+  });
+  const mq = $('#map-q');
+  mq.addEventListener('input', () => searchPlaces(mq.value));
+  mq.addEventListener('keydown', e => { if (e.key === 'Enter') { const f = $('#map-res [data-pick]'); if (f) { e.preventDefault(); pickPlace(f.dataset.pick); } } if (e.key === 'Escape') $('#map-res').hidden = true; });
+  $('#map-res').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) pickPlace(b.dataset.pick); });
+  document.addEventListener('click', e => { if (!e.target.closest('.map-search')) $('#map-res').hidden = true; });
+  $('#site-list').addEventListener('click', e => { const b = e.target.closest('[data-site]'); if (!b) return; const s = SERRE.find(x => x.id === b.dataset.site); selectSite(s); const fly = () => MAP.m.flyTo([s.lat, s.lon], 10, { duration: 1.2 }); if (MAP.ready) fly(); else MAP.want = fly; $('#mapwrap').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  $('#city-list').addEventListener('click', e => { const b = e.target.closest('[data-city]'); if (!b) return; const c = CITTA.find(x => x[0] === b.dataset.city); const f = () => selectCity(c, true); if (MAP.ready) f(); else MAP.want = f; $('#mapwrap').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   // demo
   $('#btn-demo').addEventListener('click', runDemo);
   $('#demo-x').addEventListener('click', stopDemo);

@@ -1,6 +1,6 @@
 /* PhytoSight · funziona anche offline: guscio dell'app in cache, meteo con l'ultimo dato salvato */
-const CACHE = 'phytosight-v2';
-const SHELL = ['./', './index.html', './config.js', './app.js', './serra3d.js', './three.min.js', './OrbitControls.js',
+const CACHE = 'phytosight-v3';
+const SHELL = ['./', './index.html', './config.js', './luoghi.js', './italia.js', './leaflet.js', './leaflet.css', './app.js', './serra3d.js', './three.min.js', './OrbitControls.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
